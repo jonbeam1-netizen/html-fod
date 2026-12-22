@@ -40,7 +40,7 @@ function shape(b) {
 void plate; void place;
 const FEET = { fA: [-1.3, 0, 1.0], fB: [1.3, 0, 1.0], fC: [-1.25, 0, -0.95], fD: [1.25, 0, -0.95] };
 const K = {
-  skeleton, shape, burst: 'venom', debris: 'wood', rim: '#9ac86a', rimP: 0.35, glow: [1, 0.6, 0.75, 0.95], gait: 2, high: 0.9, stride: 0.9,
+  skeleton, shape, look: { eye: '#8fd01c', shine: 0.8, fill: 0.34, env: 0.9 }, loose: ['haL'], burst: 'venom', debris: 'wood', rim: '#9ac86a', rimP: 0.35, glow: [1, 0.6, 0.75, 0.95], gait: 2, high: 0.9, stride: 0.9,
   legs: LEGS.map(([n, x, z]) => ({ u: 'th' + n, l: 'sh' + n, e: 'ft' + n, ch: 'f' + n, ank: 0.18, pole: [x, 0.9, z * 0.6] })),
   arms: [{ u: 'uaR', l: 'faR', e: 'haR', ch: 'R', pole: [-1, 0.5, -0.8] }, { u: 'uaL', l: 'faL', e: 'haL', ch: 'L', pole: [1, 0.2, -0.8] }],
   soft: [...['vineL', 'vineR'].map((n, i) => ({ bones: [1, 2, 3].map((j) => n + j), tip: 0.42, ph: i * 2, stiff: 0.6, g: 16, wind: 0.5, damp: 1.8 })), { bones: ['beard1', 'beard2'], tip: 0.4, stiff: 1.5, g: 14 }],
@@ -67,6 +67,8 @@ const K = {
     // sinks and curls around its belly, then opens the arms low, palms up, and shakes things loose
     summon: { w: [[1, { hips: [0.2, 0, 0, 0, -0.6, 0], spine: [0.2, 0.15], chest: [0.35, 0.2], head: [0.5, 0.1], R: [0.1, 1.5, 1.7], L: [0.5, 1.2, 1.7], pR: [-1, 0.5, 0.2], pL: [1, 0.5, 0.2] }]], s: [[0.3, { hips: [-0.05, 0, 0, 0, -0.05, 0], spine: [-0.1], chest: [-0.12], head: [-0.4], jaw: [0.8], R: [-2.7, 1.5, 1.5], L: [2.5, 1.4, 1.3], pR: [-0.3, 0.2, -1], pL: [0.3, 0.2, -1] }]], live(a, s, t, T) { a.swell = s.st === 'wind' ? 1 + t * 0.3 : 1; if (s.st === 'strike' || (s.st === 'wind' && t > 0.5)) { a.add('chest', 0, sin(T * 24) * 0.06, sin(T * 21) * 0.04); a.add('head', 0, sin(T * 27) * 0.08); } } },
   },
+  /** The face leans back towards the players' camera, the mouth hangs open. */
+  late(a) { if (a.dying) return; const w = a.want, d = w.hips[0] + w.spine[0] + w.chest[0] + w.head[0], up = clamp01((d + 0.5) / 1); w.chest[0] -= up * 0.2; w.head[0] -= up * 0.95; w.jaw[0] += 0.12; },
   after(a, dt) { const w = a.swell || 1 + sin(a.time * 1.7) * 0.04; a.swell = 0; a.sw = (a.sw || 1) + (w * (a.phase >= 3 ? 1.12 : 1) - (a.sw || 1)) * (1 - Math.exp(-14 * dt)); if (!a.popped) a.show('belly', a.sw); },
   phase(a, p, old) { if (!old) { for (const n of ['fun1', 'fun2', 'branch']) a.show(n, p >= 2 ? 0 : 1); a.show('barkF', p >= 3 ? 0 : 1); return; } if (p >= 2 && old < 2) { a.shed('fun1', { v: [-2, 4, -1] }); a.shed('fun2', { v: [2, 4.5, -1] }); a.shed('branch', { v: [-2, 4, 1] }); } if (p >= 3) a.shed('barkF', { v: [0, 3, 5] }); },
   death: { dur: 4.1, rate: 6,

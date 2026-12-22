@@ -40,7 +40,7 @@ function shape(b) {
 }
 void place;
 const K = {
-  skeleton, shape, look: { eye: '#7a3cff', shine: 0.8, fill: 0.34, env: 1.1 }, blade: ['wep', [0, 0.7, 0], [0, 3.0, 0], ['cleave', 'thrust', 'spin']], burst: 'void', debris: 'dust', size: 1.14, rim: '#a48ef0', rimP: 0.75, glow: [1, 0.7, 0.85, 1.05], handsFollow: 0,
+  skeleton, shape, look: { eye: '#7a3cff', shine: 0.8, fill: 0.34, env: 1.1 }, blade: ['wep', [0, 0.7, 0], [0, 3.0, 0], ['cleave', 'thrust', 'spin']], burst: 'void', debris: 'dust', size: 1.14, rim: '#a48ef0', rimP: 0.75, glow: [1, 0.7, 0.76, 0.84], handsFollow: 0,
   arms: [{ u: 'uaR', l: 'faR', e: 'haR', ch: 'R', pole: [-0.8, -0.3, -1] }, { u: 'uaL', l: 'faL', e: 'haL', ch: 'L', pole: [0.8, -0.3, -1] }],
   soft: [...CAPE.map(([n], i) => ({ bones: [1, 2, 3, 4].map((j) => n + j), tip: 0.62, end: [(i - 1) * 0.25, -1, -0.25], ph: i * 0.7, stiff: 1.1, g: 10, wind: 1.6, damp: 2.8 })), ...SKIRT.map(([n], i) => ({ bones: [1, 2, 3].map((j) => n + j), tip: 0.45, end: [0, -1, 0], ph: i * 1.3, stiff: 4, g: 10, wind: 1.6, damp: 3 }))],
   base: { hips: [0.04], spine: [0.04], chest: [0.06], neck: [0.04], crown: [0.04], R: [-1.05, 1.75, 0.6], L: [1.05, 1.9, 0.55], pR: [-0.8, -0.2, -1], pL: [0.8, -0.2, -1], W: [-0.3, -0.45, 0.84, 0, -1, -0.4] },
@@ -78,7 +78,7 @@ const K = {
   death: { dur: 4.0, rate: 7,
     keys: [[0.12, { hips: [-0.2, 0.3, 0.1, 0, 0.1, -0.5], chest: [-0.35], neck: [-0.3], crown: [-0.3, 0, 0.3, 0, 0.25, 0], R: [-1.6, 2.7, 0.2], L: [0.35, 2.6, 0.8], W: [-0.7, 0.6, 0, 0, 0, 1] }], [0.42, { hips: [0.05, 0, 0, 0, 0.5, 0], spine: [-0.1], chest: [-0.2], neck: [-0.4], crown: [0, 0, 0, 0, 0.5, 0], R: [-1.6, 2.9, 0.4], L: [1.6, 2.9, 0.4], W: [0, -1, 0.1, 0, 0, 1] }], [0.62, { hips: [0.1, 0, 0, 0, 0.35, 0], crown: [0, 0, 0, 0, 0.35, 0], R: [-1.2, 2.2, 0.5], L: [1.2, 2.2, 0.5] }]],
     events: [[0.5, (a) => a.shed('wep', { v: [-1.5, 3, 1], stay: 9 })], [1.0, (a) => { a.shed('padR', { v: [-1, 2, 0], stay: 9 }); a.shed('haL', { v: [1, 1, 1], stay: 9 }); }], [1.3, (a) => { a.shed('faR', { v: [-1, 1, 0.5], stay: 9 }); a.shed('padL', { v: [1, 2, 0], stay: 9 }); }], [1.55, (a) => { a.shed('faL', { v: [1, 1, 0], stay: 9 }); a.shed('breast', { v: [0, 1.5, 2], stay: 9 }); }], [1.8, (a) => { a.shed('uaR', { v: [-0.5, 1, 0], stay: 9 }); a.shed('uaL', { v: [0.5, 1, 0], stay: 9 }); a.shed('mantle', { v: [0, 1, -1], stay: 9 }); }], [2.45, (a) => { a._cue('burst', ...a.spot('void').toArray(), 1.5); a.show('void', 0); a.shed('crown', { v: [0.4, 2.2, 1.6], spin: 3, stay: 9, out: 0 }); a.shed('neck', { v: [0, 1, -0.6], stay: 9 }); a.shed('hips', { v: [0, 0.4, 0], spin: 1.6, stay: 9 }); }]],
-    live(a, t) { a.gust = t < 2.4 ? 0.6 + t * 0.7 : 0; a.dg = t < 2.4 ? 1.4 + t * 0.5 + sin(t * 40) * 0.3 : 0; if (t < 2.45) a.show('void', 1 + 0.7 * smooth(t / 1.6) - 1.5 * smooth((t - 1.9) / 0.55)); a.dis = clamp01((t - 3.3) / 0.7); } },
+    live(a, t) { a.gust = t < 2.4 ? 0.6 + t * 0.7 : 0; a.dg = t < 2.4 ? 1.05 + t * 0.25 + sin(t * 40) * 0.2 : 0; if (t < 2.45) a.show('void', 1 + 0.7 * smooth(t / 1.6) - 1.5 * smooth((t - 1.9) / 0.55)); a.dis = clamp01((t - 3.3) / 0.7); } },
 };
 function cosn(x) { return Math.cos(x); }
 export default K;
