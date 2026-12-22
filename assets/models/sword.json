@@ -1,0 +1,1 @@
+{"name":"sword","tris":728,"verts":618,"box":[[-0.03759,-0.168,-0.14211],[0.03759,1.065,0.14211]],"layout":{"position":[0,1854],"normal":[3708,1854],"tangent":[5564,2472],"uv":[8036,1236],"index":[10508,2184]},"bones":[],"ranges":[["blade",144],["blade",144],["guard",80],["guard",80],["block",96],["grip",64],["pommel",120]],"tex":512,"kind":"weapon"}
