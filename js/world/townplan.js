@@ -38,6 +38,6 @@ export function makeTownPlan() {
   const torches = [{ ...at(8.1, 3.55), y: 2.35, a: 0 }, { ...at(11.9, 3.55), y: 2.35, a: 0 }, { ...at(4.55, 10), y: 2.5, a: 0, stand: true, lantern: true }, { ...at(15.45, 10), y: 2.5, a: 0, stand: true, lantern: true }, { ...at(7.5, 14.95), y: 2.5, a: 0, stand: true, lantern: true }, { ...at(12.5, 14.95), y: 2.5, a: 0, stand: true, lantern: true }];
   plan = { id: 'TOWN', kind: 'town', theme: 'town', seed: 1, w, h, grid, rooms: [{ id: 'r0', x: 4, y: 4, w: 12, h: 11, type: 'start' }], start: at(10, 9.5), waypoint: at(8, 10.5), exit: null, portal: at(12, 10.5),
     spawns: [], bossSpot: null, chests: [], shrines: [], props: [], cracks: [], traps: [], torches, deco, doors: [],
-    npcs: [{ id: 'brannoc', ...at(6, 8), a: 0.1 }, { id: 'ysolde', ...at(12, 8.7), a: -0.35 }, { id: 'silas', ...at(7, 12.4), a: 1.0 }, { id: 'warden', ...at(12, 4.6), a: -0.5 }], stash: at(8, 8), gate: at(10, 4) };
+    npcs: [{ id: 'brannoc', ...at(6, 8), a: 0.1 }, { id: 'ysolde', ...at(12, 8.7), a: 1.28 }, { id: 'silas', ...at(7, 12.4), a: 1.0 }, { id: 'warden', ...at(12, 4.6), a: -0.5 }], stash: at(8, 8), gate: at(10, 4) };
   return plan;
 }

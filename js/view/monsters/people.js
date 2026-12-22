@@ -121,7 +121,7 @@ export const brute = { ...HUMANS, blade: ['wep', 0.7, 1.5], h: 2.7, size: 1.36, 
 };
 
 // ---------- the pit ----------
-export const pitguard = { ...HUMANS, blade: ['wep', 0.9, 1.96], h: 2.6, size: 1.33, eye: '#ffd24a', trim: '#8a2c1c', rim: '#ff9a5a', death: 'flesh', heavy: true, fall: { drop: ['wep'] }, stride: 2, idle: 'm_ready', idleRate: 0.8, gait: 'hero', arms: 0.8, two: -0.55, hold2: 1,
+export const pitguard = { ...HUMANS, blade: ['wep', 0.9, 1.96], h: 2.6, size: 1.33, eye: '#ff8c1c', shine: 1.05, trim: '#8a2c1c', rim: '#ff9a5a', death: 'flesh', heavy: true, fall: { drop: ['wep'] }, stride: 2, idle: 'm_ready', idleRate: 0.8, gait: 'hero', arms: 0.8, two: -0.55, hold2: 1,
   body: { leg: 1.0, torso: 1.08, arm: 1.1, sh: 1.5, hip: 1.3, neck: 0.9 }, extra: [['wep', 'grip_r', [0, 0, 0], 'long glaive, held in both hands']],
   add: POSE({ chest: [0.08], head: [0.02], lR: [0, 0, -0.05], lL: [0, 0, 0.05] }), addMove: POSE({ chest: [0.1] }),
   build(b, c) {
@@ -161,7 +161,7 @@ export const sentinel = { ...HUMANS, blade: ['wep', 0, 1.23], h: 2.6, size: 1.34
 function ring3(y, r) { return loft([ring(y - 0.02, r, r, 8), ring(y, r, r, 8)]); }
 
 // ---------- the blight ----------
-export const hulk = { ...HUMANS, blade: ['lowerarm_r', [-0.15, 0, 0], [-0.66, 0, 0]], h: 2.9, size: 1.46, eye: '#d9ff4a', trim: '#d9763a', death: 'flesh', heavy: true, fall: {}, stride: 2, idle: 'm_zidle', idleRate: 0.55, gait: 'dead2', arms: 0.2,
+export const hulk = { ...HUMANS, blade: ['lowerarm_r', 0.2, 0.7], h: 2.9, size: 1.46, eye: '#d9ff4a', trim: '#d9763a', death: 'flesh', heavy: true, fall: {}, stride: 2, idle: 'm_zidle', idleRate: 0.55, gait: 'dead2', arms: 0.2,
   body: { leg: 0.8, torso: 1.2, arm: 1.2, sh: 1.75, hip: 1.7, neck: 0.7 }, extra: [['glob', 'grip_l', [0, 0.12, 0.05], 'lump of rot it hurls, hidden by scale']],
   add: POSE({ belly: [-0.12, 0, 0.08], chest: [-0.12, 0.08, 0.1], head: [-0.25, 0, -0.15], aR: [-0.12, 0, -0.2], aL: [0, 0, 0.1], eL: [-0.8], lR: [0, 0, -0.1], lL: [0, 0, 0.1] }), addMove: POSE({ chest: [0.04], head: [-0.1] }),
   build(b, c) {
@@ -179,7 +179,7 @@ export const hulk = { ...HUMANS, blade: ['lowerarm_r', [-0.15, 0, 0], [-0.66, 0,
 };
 
 // ---------- the thief ----------
-export const robber = { ...HUMANS, h: 1.4, size: 0.8, eye: '#fff0a0', trim: '#5a5266', death: 'flesh', fall: { drop: ['sack', 'c0', 'c1', 'c2', 'c3'] }, stride: 2, idle: 'm_look', idleRate: 1.5, gait: 'flee', arms: 0.75, sink: 0.1,
+export const robber = { ...HUMANS, h: 1.4, size: 0.8, fill: 0.46, env: 1.5, eye: '#fff0a0', trim: '#5a5266', death: 'flesh', fall: { drop: ['sack', 'c0', 'c1', 'c2', 'c3'] }, stride: 2, idle: 'm_look', idleRate: 1.5, gait: 'flee', arms: 0.75, sink: 0.1,
   body: { leg: 0.86, torso: 0.95, arm: 1.05, sh: 0.92, neck: 0.8 }, extra: [['sack', 'spine_03', [0, 0.12, -0.16], 'bulging gold sack, slung over the back'], ...[0, 1, 2, 3].map((i) => ['c' + i, 'root', [0, 0.03, -0.3], 'loose coin, moved by code'])],
   add: POSE({ belly: [0.12], chest: [0.16], top: [0.08], neck: [-0.05], head: [-0.25], sack: [-0.25] }), addMove: POSE({ belly: [-0.14], chest: [-0.12], head: [-0.05], sack: [-0.1] }),
   build(b, c) {

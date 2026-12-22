@@ -45,7 +45,7 @@ function sculpt(type) {
   if (L.rig) { const k = js.rig, w = 2 * k - 1, n = js.verts, r = new Uint8Array(buf, L.rig[0], L.rig[1]), si = new Uint8Array(n * 4), sw = new Uint8Array(n * 4); for (let v = 0; v < n; v++) { let rest = 255; for (let j = 0; j < k; j++) si[v * 4 + j] = r[v * w + j]; for (let j = 1; j < k; j++) rest -= sw[v * 4 + j] = r[v * w + k + j - 1]; sw[v * 4] = rest; } g.setAttribute('skinIndex', new THREE.BufferAttribute(si, 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(sw, 4, true)); } // packed weights (tools/blender-monsters/monkit.py)
   S = { d, part: L.part ? new Uint8Array(buf, L.part[0], L.part[1]) : null, inv: d.bones.map((b) => b.inv), par: d.bones.map((b) => d.bones.findIndex((q) => q.name === b.parent)), loose: new Map(), vars: [], sum: 0 }; const at = []; let o = 0; for (const r of js.ranges) { const n = (lite ? r[2] : r[1]) * 3; at.push([o, n]); o += n; }
   for (const [w, show] of js.variants || [[1, js.ranges.map((_, i) => i)]]) { const n = show.reduce((s, i) => s + at[i][1], 0), ix = new I.constructor(n), used = new Uint8Array(js.verts); let k = 0; for (const i of show) { ix.set(I.subarray(at[i][0], at[i][0] + at[i][1]), k); k += at[i][1]; } for (let i = 0; i < n; i++) used[ix[i]] = 1;
-    const q = new THREE.BufferGeometry(); for (const a in g.attributes) q.setAttribute(a, g.attributes[a]); q.setIndex(new THREE.BufferAttribute(ix, 1)); q.boundingSphere = g.boundingSphere; S.vars.push({ w, geo: q, used, torn: new Map() }); S.sum += w; }
+    const q = new THREE.BufferGeometry(); for (const a in g.attributes) q.setAttribute(a, g.attributes[a]); const full = new THREE.BufferAttribute(ix, 1); q.setIndex(js.caps ? new THREE.BufferAttribute(noLids(ix, g.attributes.uv, js.caps), 1) : full); q.boundingSphere = g.boundingSphere; S.vars.push({ w, geo: q, full, used, torn: new Map() }); S.sum += w; }
   sets.set(d, S); return S;
 }
 /** Weights for a body whose bones in `free` (flags) come loose: a point only follows bones of its own piece. */
@@ -54,16 +54,26 @@ function looseSkin(S, free, key) {
   for (let v = 0; v < n; v++) { const p = S.part[v], r = root[p]; let sum = 0; for (let j = v * 4; j < v * 4 + 4; j++) { if (root[I[j]] !== r) W[j] = 0; sum += W[j]; } if (sum === 255) continue; if (sum < 40) { for (let j = 0; j < 4; j++) { I[v * 4 + j] = p; W[v * 4 + j] = j ? 0 : 255; } continue; } let top = v * 4, s = 0; for (let j = v * 4; j < v * 4 + 4; j++) { W[j] = Math.round(W[j] * 255 / sum); s += W[j]; if (W[j] > W[top]) top = j; } W[top] += 255 - s; }
   l = { skinIndex: new THREE.BufferAttribute(I, 4), skinWeight: new THREE.BufferAttribute(W, 4, true) }; S.loose.set(key, l); return l;
 }
+/** Glowing spots are painted white; here the paint itself takes some of the glow's colour, else lamplight on white paint turns every fire pale. */
+function warm(m) {
+  const base = m.onBeforeCompile, key = m.customProgramCacheKey() + 'mon'; m.customProgramCacheKey = () => key;
+  m.onBeforeCompile = (s) => { base(s); s.fragmentShader = s.fragmentShader.replace('diffuseColor.rgb*=uTint;', 'diffuseColor.rgb*=uTint*mix(vec3(1.),min(uGlowCol*1.7+.05,vec3(1.)),min(gl*5.,.9));'); }; return m;
+}
+/** The triangles without the raw lids inside the body: while a boss is whole, a hard bend could push one through the skin. js.caps = their corner of the picture. */
+function noLids(ix, uv, c) { const m = uv.normalized ? 65535 : 1, on = (v) => { const x = uv.array[v * 2] / m, y = uv.array[v * 2 + 1] / m; return x > c[0] && y > c[1] && x < c[2] && y < c[3]; }, out = []; for (let i = 0; i < ix.length; i += 3) if (!(on(ix[i]) && on(ix[i + 1]) && on(ix[i + 2]))) out.push(ix[i], ix[i + 1], ix[i + 2]); return new ix.constructor(out); }
 function spawnSculpt(type, kind, v) {
-  const S = sculpt(type), V = S.vars[v], d = S.d, root = new THREE.Group(), mat = modelMaterial(d.textures, { fill: kind.fill ?? 0.27, env: kind.env ?? 0.9 }), mesh = new THREE.SkinnedMesh(V.geo, mat), bones = {}, rest = {};
+  const S = sculpt(type), V = S.vars[v], d = S.d, root = new THREE.Group(), mat = warm(modelMaterial(d.textures, { fill: kind.fill ?? 0.27, env: kind.env ?? 0.9 })), mesh = new THREE.SkinnedMesh(V.geo, mat), bones = {}, rest = {};
   const list = d.bones.map((b) => { const o = new THREE.Bone(); o.name = b.name; o.position.set(...b.t); o.quaternion.set(...b.q); bones[b.name] = o; rest[b.name] = b.t; return o; }); d.bones.forEach((b, i) => (b.parent ? bones[b.parent] : mesh).add(list[i]));
   mesh.bind(new THREE.Skeleton(list, S.inv), new THREE.Matrix4()); mesh.castShadow = mesh.receiveShadow = true; mesh.frustumCulled = false; root.add(mesh); const u = mat.userData.u;
   return { root, mesh, mat, u, bones, rest, S, V, pieces: d.meta.pieces ? new Set([...d.meta.pieces, ...(kind.extra || []).map((e) => e[0])]) : null,
     /** The bones named by on(name) come loose: from now on nothing stretches between the pieces. */
-    loosen(on) { const f = list.map((b) => (on(b.name) ? 1 : 0)), key = f.join(''); if (!f.includes(1)) return; let q = V.torn.get(key); if (!q) { q = new THREE.BufferGeometry(); for (const a in V.geo.attributes) q.setAttribute(a, V.geo.attributes[a]); const l = looseSkin(S, f, key); q.setAttribute('skinIndex', l.skinIndex); q.setAttribute('skinWeight', l.skinWeight); q.setIndex(V.geo.index); q.boundingSphere = V.geo.boundingSphere; V.torn.set(key, q); } mesh.geometry = q; },
-    dress(o) { const c = o.elite ? o.elite.color : o.ally ? TEAL : null; u.uGlowCol.value.set(c || kind.eye); u.uClothOn.value = c ? 1 : 0; if (c) u.uCloth.value.set(o.ally && !o.elite ? '#2f9c90' : c); },
+    loosen(on) { const f = list.map((b) => (on(b.name) ? 1 : 0)), key = f.join(''); if (!f.includes(1)) return; let q = V.torn.get(key); if (!q) { q = new THREE.BufferGeometry(); for (const a in V.geo.attributes) q.setAttribute(a, V.geo.attributes[a]); const l = looseSkin(S, f, key); q.setAttribute('skinIndex', l.skinIndex); q.setAttribute('skinWeight', l.skinWeight); q.setIndex(V.full); q.boundingSphere = V.geo.boundingSphere; V.torn.set(key, q); } mesh.geometry = q; },
+    dress(o) { const c = o.elite ? o.elite.color : o.ally ? TEAL : null; u.uGlowCol.value.set(c || kind.eye).multiplyScalar(kind.shine || 0.58); u.uClothOn.value = c ? 1 : 0; if (c) u.uCloth.value.set(o.ally && !o.elite ? '#2f9c90' : c); },
     dispose() { root.removeFromParent(); mesh.skeleton.dispose(); mat.dispose(); } };
 }
+
+/** One sculpted boss body (js/view/bosses/common.js). look: { eye, shine, fill, env, rim, rimPower }. Same shape as spawnModel, plus loosen(). */
+export function bossSculpt(type, look) { const r = spawnSculpt(type, look, 0), u = r.u; r.dress({}); u.uRim.value.set(look.rim); u.uRimP.value = look.rimPower; return r; }
 
 /** A body for one monster: from the used pile if there is one, else new. */
 export function makeBody(type, kind, o) {

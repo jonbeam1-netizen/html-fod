@@ -16,9 +16,12 @@ async function picture(file) {
 }
 /** Fetch the surfaces (once). Levels built before they arrive simply get them a moment later. Phones skip the relief. */
 export function loadSurfaces(quality = 2) {
-  const get = (file, u) => (wait[file] ||= picture(file).then((d) => { const old = u.value; u.value = stack(d, SHEET); old.dispose(); }).catch((e) => { console.warn('level surface missing', e); wait[file] = null; }));
+  const get = (file, u) => (wait[file] ||= picture(file).then((d) => { const old = u.value; u.value = stack(d, SHEET); if (quality === 0) u.value.onUpdate = function () { this.image.data = null; this.onUpdate = null; }; old.dispose(); }).catch((e) => { console.warn('level surface missing', e); wait[file] = null; }));
   return Promise.all([get('surf.webp', SURF.uTex), quality > 0 ? get('relief.jpg', SURF.uNrm) : null]);
 }
+
+/** The graphics were reset: fetch the pictures again. */
+export const surfacesAgain = (quality) => { for (const k in wait) delete wait[k]; return loadSurfaces(quality); };
 
 /** Per level: clock, hero, light pool, light map, what grows on the stone (uGrow = colour, uEmber = its glow). */
 const ALL = new THREE.DataTexture(new Uint8Array([0, 255, 0, 255]), 1, 1); ALL.needsUpdate = true;   // nothing hidden, no wall sunk (town, pictures)

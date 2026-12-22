@@ -38,7 +38,7 @@ export const skitter = {
 
 const C_LEGS = [['l0', 1, 0, 0.45, 0.26], ['l1', -1, 0.5, 0.45, 0.26], ['l2', 1, 0.5, 0.0, 0.02], ['l3', -1, 0, 0.0, 0.02], ['l4', 1, 0, -0.45, -0.24], ['l5', -1, 0.5, -0.45, -0.24]];
 export const crawler = {
-  h: 1.0, eye: '#f3ff6a', trim: '#8fa32e', death: 'flesh', spawn: 'dig', stride: 1.7, rate: 70,
+  h: 1.0, shine: 0.45, eye: '#f3ff6a', trim: '#8fa32e', death: 'flesh', spawn: 'dig', stride: 1.7, rate: 70,
   fall: { tear: ['l0', 'l3', 'mL', 'mR'] },
   skel: [['hips', null, [0, 0.42, 0], 'front shell'], ['head', 'hips', [0, 0.0, 0.4], 'head, eyes'], ['mR', 'head', [-0.13, -0.03, 0.17], 'right jaw hook'], ['mL', 'head', [0.13, -0.03, 0.17], 'left jaw hook'], ['ab', 'hips', [0, 0.06, -0.34], 'rear shell, two rings'], ['tail', 'ab', [0, 0.06, -0.5], 'thin tail joint'], ['sac', 'tail', [0, 0.02, -0.4], 'venom sac with a nozzle, swells (scale) before it spits'], ...C_LEGS.map((l) => [l[0], 'hips', [l[1] * 0.26, -0.02, l[4]], (l[1] > 0 ? 'left' : 'right') + ' leg, one piece, reaches 0.62 sideways to the floor'])],
   build(b, c) {
@@ -70,7 +70,7 @@ export const crawler = {
 };
 
 export const hound = {
-  h: 1.1, eye: '#ffb02a', trim: '#ff6a1c', death: 'flesh', spawn: 'dig', stride: 2.9, rim: '#c88a6a', rate: 60, legs: [0.34, 0.36, 0.1, 0.05, ['fR', 'fRk', 'fL', 'fLk', 'bR', 'bRk', 'bL', 'bLk'], [['chest', 0.22, 0.14], ['chest', 0.22, 0.14], ['rump', -0.26, -0.14], ['rump', -0.26, -0.14]]],
+  h: 1.1, shine: 0.45, fill: 0.36, eye: '#ff821a', trim: '#ff6a1c', death: 'flesh', spawn: 'dig', stride: 2.9, rim: '#c88a6a', rate: 60, legs: [0.34, 0.36, 0.1, 0.05, ['fR', 'fRk', 'fL', 'fLk', 'bR', 'bRk', 'bL', 'bLk'], [['chest', 0.22, 0.14], ['chest', 0.22, 0.14], ['rump', -0.26, -0.14], ['rump', -0.26, -0.14]]],
   fall: { tear: ['fRk', 'fLk', 'tail'] },
   skel: [['hips', null, [0, 0.72, 0], 'waist (narrow)'], ['chest', 'hips', [0, 0.02, 0.22], 'deep rib cage, ember mane'], ['rump', 'hips', [0, 0, -0.26], 'hind quarters'], ['head', 'chest', [0, 0.16, 0.34], 'neck, skull, upper jaw'], ['jaw', 'head', [0, -0.02, 0.14], 'lower jaw'], ['tail', 'rump', [0, 0.08, -0.2], 'whip tail, ember tip'],
     ...[['fR', 'chest', -0.17, 0.14], ['fL', 'chest', 0.17, 0.14], ['bR', 'rump', -0.16, -0.14], ['bL', 'rump', 0.16, -0.14]].flatMap(([n, p, x, z]) => [[n, p, [x, n[0] === 'f' ? -0.02 : 0, z], (n[0] === 'f' ? 'front' : 'hind') + ' leg, upper'], [n + 'k', n, [0, -0.34, 0], 'lower leg, paw']])],

@@ -39,7 +39,7 @@ vec4 gQ(int i){ return texelFetch(uRow,ivec2(i,int(vR+.5)),0); }
 vec3 gRamp(int i,float v){ vec3 a=gQ(i).rgb,b=gQ(i+1).rgb,c=gQ(i+2).rgb; return v<.5?mix(a,b,v*2.):mix(b,c,v*2.-1.); }
 float gRough=.6,gMetal=0.; vec3 gEmit=vec3(0.); float gAdd=0.,gEdge=0.;`;
 const MAP = `
-int K=int(vK.x+.5); bool shod=vK.x>4.2&&vK.x<4.6; // 4.4 = bone with a steel edge let into it
+int K=int(vK.x+.5); bool shod=vK.x>4.2&&vK.x<4.6, ivory=vK.x>3.6&&vK.x<3.9, duo=fract(vK.x+.001)>.10&&fract(vK.x)<.2||vK.x>3.7&&vK.x<3.9; // .15 = leather may lie on it (half a green); 4.4 = bone with a steel edge let into it; 3.75 (leather may lie on it) = a skull: real, yellowed bone in every world; 3.35 = red sealing wax
  vec4 q0=gQ(50),q1=gQ(51),q2=gQ(54); vec3 g1=gQ(48).rgb,g2=gQ(49).rgb; float side=vK.y;
 vec2 pu=vec2(vOP.y,vOP.z+vOP.x*.8); vec4 pt=texture2D(uPat,pu*1.9+vec2(side*.37,0.)); float t=uT;
 if(K==7){ // pure light: uv.y runs across it, uv.x along it
@@ -51,12 +51,12 @@ if(K==7){ // pure light: uv.y runs across it, uv.x along it
   float two=side>1.5&&K!=0?smoothstep(K==5?.12:.40,K==5?.88:.60,pt.a*.62+.20+.20*sin(vOP.y*4.+vR*2.4)):side; int k0=K*3;
   if(shod) V=mix(V,.56,.48); // a bone blade is smooth and pale, not planks
   if(K<=1) V=mix(V,smoothstep(.05,.66,V),q1.z); // deep metal: dark in the recess, bright where it was ground
-  float Vg=clamp(V*.30+pt.a*.42-.16+mk.b*.55+mk.r*.12,0.,1.); if(K==5) V=Vg; vec3 c1=two<.99?gRamp(k0,V):vec3(0.), c2=two>.01?gRamp(24+k0,V):vec3(0.), col=mix(c1,c2,two); bool met=K<=2||K==6;
-  float trim=(K==5||K==2)?0.:mk.g; if(trim>.02) col=mix(col,gRamp(6,min(1.,V*1.12)),trim); bool plate=K<=1;
-  gMetal=met?.72:K==5?.1:0.; gMetal=mix(gMetal,.8,trim); gRough=K==5?.34:met?mix(.62,.30,q1.y)-.16*V:.78; gRough=mix(gRough,.30,trim);
+  float Vg=clamp(V*.30+pt.a*.42-.16+mk.b*.55+mk.r*.12,0.,1.); if(K==5) V=Vg; vec3 c1=two<.99?gRamp(k0,V):vec3(0.), c2=two>.01?gRamp(24+k0,V):vec3(0.), col=mix(c1,c2,two); if(ivory){ vec3 a=mix(vec3(.030,.018,.009),vec3(.008,.006,.006),step(4.5,q2.w)), b=vec3(.200,.140,.074), c=vec3(.56,.47,.32); col=V<.5?mix(a,b,V*2.):mix(b,c,V*2.-1.); } bool wax=vK.x>3.3&&vK.x<3.5; if(wax) col=mix(vec3(.028,.001,.002),vec3(.36,.012,.012),smoothstep(0.,.95,V)); bool met=K<=2||K==6;
+  float trim=(K==5||K==2)?0.:mk.g, lea=0.; if(duo){ lea=smoothstep(.22,.34,trim)*smoothstep(.80,.68,trim); trim=smoothstep(.70,.88,trim); } if(trim>.02) col=mix(col,gRamp(6,min(1.,V*1.12)),trim); bool plate=K<=1;
+  gMetal=met?.72:K==5?.1:0.; gMetal=mix(gMetal,.8,trim); gRough=K==5?.34:met?mix(.62,.30,q1.y)-.16*V:.78; gRough=mix(gRough,.30,trim); if(wax) gRough=.36; if(lea>.01){ vec3 lc=two<.5?gRamp(9,V):gRamp(33,V); col=mix(col,lc,lea); gMetal*=1.-lea; gRough=mix(gRough,.8,lea); }
   // rust and dirt eat old iron from its hollows
-  float ru=(plate||trim>.5)?smoothstep(.0,.30,q1.x*.95-.46+(pt.a-.5)*1.25+(.42-V)*1.1+pt.r*.10-mk.b*.35)*step(.01,q1.x):0.; col=mix(col,mix(vec3(.030,.014,.009),vec3(.135,.062,.032),V)*(.6+.8*pt.a),ru*.75); gRough=mix(gRough,.95,ru); gMetal*=1.-ru; if(plate) gEdge=mk.b*(1.-ru);
-  vec4 p5=gQ(52); vec3 pa=mix(p5.rgb,gQ(53).rgb,two); float on=q0.y*(plate?1.:0.)*(1.-trim), body=1.-smoothstep(.15,.5,mk.b), vn=smoothstep(.05,.45,pt.g)*step(.001,q0.z)*smoothstep(.02,.14,q0.z*1.05-.55+(pt.a-.5)*1.3+.12*sin(vOP.y*5.+vR)); vec3 gw=K==5?mix(g1,g2,two):g1; // one light for all of it, the second one only in stones
+  float ru=(plate||trim>.5)&&lea<.5?smoothstep(.0,.30,q1.x*.95-.46+(pt.a-.5)*1.25+(.42-V)*1.1+pt.r*.10-mk.b*.35)*step(.01,q1.x):0.; col=mix(col,mix(vec3(.030,.014,.009),vec3(.135,.062,.032),V)*(.6+.8*pt.a),ru*.75); gRough=mix(gRough,.95,ru); gMetal*=1.-ru; if(plate) gEdge=mk.b*(1.-ru);
+  vec4 p5=gQ(52); vec3 pa=mix(p5.rgb,gQ(53).rgb,two); float on=q0.y*(plate?1.:0.)*(1.-trim)*(1.-lea), body=1.-smoothstep(.15,.5,mk.b), vn=smoothstep(.05,.45,pt.g)*step(.001,q0.z)*smoothstep(.02,.14,q0.z*1.05-.55+(pt.a-.5)*1.3+.12*sin(vOP.y*5.+vR)); vec3 gw=K==5?mix(g1,g2,two):g1; // one light for all of it, the second one only in stones
   // light that wanders: it climbs from the hand to the tip, in slow uneven waves
   float run=vOP.y*7.-t*q2.y*2.3+pt.a*5.; float wave=.55+.45*sin(run); wave=mix(1.,wave*wave*1.35+.22,.75);
   if(on>0.){ // what the smith did to the body of the metal, all of it paint and no light: folded steel, hairline cracks, flecks of star iron, gold let into it in veins

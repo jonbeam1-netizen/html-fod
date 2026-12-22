@@ -4,7 +4,7 @@
 import * as THREE from '../../../lib/three.module.min.js';
 import { U } from './layers.js';
 
-const LIFE = 0.095, KEEP = 24, SUB = 4, MAX = 6, ROWS = MAX * (KEEP * SUB + 2), W = 3;
+const LIFE = 0.095, KEEP = 24, SUB = 4, MAX = 9, ROWS = MAX * (KEEP * SUB + 2), W = 3;
 export class Ribbons {
   constructor() {
     this.pos = new Float32Array(ROWS * W * 3); this.dat = new Float32Array(ROWS * W * 4); this.col = new Float32Array(ROWS * W * 3); this.idx = new Uint16Array(ROWS * 12); const g = this.g = new THREE.BufferGeometry();

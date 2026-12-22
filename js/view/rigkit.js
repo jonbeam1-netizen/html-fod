@@ -126,11 +126,14 @@ export function staticMesh(parts, mat = null) { const m = new THREE.Mesh(Array.i
 export class Poser {
   constructor(rig) { this.rig = rig; this.cur = {}; this.want = {}; for (const n in rig.bones) { this.cur[n] = [0, 0, 0, 0, 0, 0]; this.want[n] = [0, 0, 0, 0, 0, 0]; } }
   /** Start a new pose: every bone wants its rest pose until told otherwise. */
-  clear() { for (const n in this.want) this.want[n].fill(0); return this; }
+  clear() { const l = this.W ||= Object.values(this.want); for (let i = 0; i < l.length; i++) { const w = l[i]; w[0] = w[1] = w[2] = w[3] = w[4] = w[5] = 0; } return this; }
   /** Turn a bone (radians, added to the pose so far). x: forward/back bend, y: twist, z: sideways. */
   rot(n, x = 0, y = 0, z = 0) { const w = this.want[n]; if (w) { w[0] += x; w[1] += y; w[2] += z; } return this; }
   /** Shift a bone from its rest spot (metres). */
   pos(n, x = 0, y = 0, z = 0) { const w = this.want[n]; if (w) { w[3] += x; w[4] += y; w[5] += z; } return this; }
   /** rate: how sharply it follows (8 lazy, 18 normal, 40 snappy, Infinity = at once). */
-  apply(dt, rate = 18) { const k = rate === Infinity ? 1 : 1 - Math.exp(-rate * dt); for (const n in this.cur) { const c = this.cur[n], w = this.want[n], b = this.rig.bones[n], r = this.rig.rest[n]; for (let i = 0; i < 6; i++) c[i] += (w[i] - c[i]) * k; b.rotation.set(c[0], c[1], c[2]); b.position.set(r[0] + c[3], r[1] + c[4], r[2] + c[5]); } }
+  apply(dt, rate = 18) {
+    const k = rate === Infinity ? 1 : 1 - Math.exp(-rate * dt), l = this.L ||= Object.keys(this.cur).map((n) => [this.cur[n], this.want[n], this.rig.bones[n], this.rig.rest[n]]);
+    for (let q = 0; q < l.length; q++) { const [c, w, b, r] = l[q]; for (let i = 0; i < 6; i++) c[i] += (w[i] - c[i]) * k; b.rotation.set(c[0], c[1], c[2]); b.position.set(r[0] + c[3], r[1] + c[4], r[2] + c[5]); }
+  }
 }

@@ -9,7 +9,8 @@
 // Rest position of the skeleton (for the sculptor): standing, looking to +z, arms and legs hanging STRAIGHT DOWN, weapon pointing UP from the hand with its edge to +z.
 import * as THREE from '../../../lib/three.module.min.js';
 import { RigBuilder, spawnRig } from '../rigkit.js';
-import { hasModel, spawnModel } from '../model.js';
+import { getModel, hasModel, spawnModel } from '../model.js';
+import { bossSculpt } from '../monsters/body.js';
 import { clamp, clamp01, smooth, TAU } from '../../core/util.js';
 export { clamp, clamp01, smooth, TAU };
 const V3 = THREE.Vector3, Q4 = THREE.Quaternion, M4 = THREE.Matrix4, { sin, cos, abs, min, max, PI } = Math;
@@ -18,7 +19,7 @@ const V3 = THREE.Vector3, Q4 = THREE.Quaternion, M4 = THREE.Matrix4, { sin, cos,
 const defs = {};
 export function bossBody(type, K) {
   const d = defs[type] || (defs[type] = (() => { const r = new RigBuilder(); K.skeleton(r); K.shape(r); return r.build(); })()), look = { rim: K.rim || '#8fa8c8', rimPower: K.rimP ?? 0.5 };
-  if (hasModel(type)) { const r = spawnModel(type, look), miss = d.bones.filter((b) => !r.bones[b.name]); if (!miss.length) return Object.assign(r, { list: d.bones.map((b) => ({ ...b, pos: r.rest[b.name] })) }); console.warn(type + ' model lacks bones: ' + miss.map((b) => b.name).join(' ')); r.dispose(); }
+  if (hasModel(type) && !globalThis.PLAIN_MONSTERS) { const r = getModel(type).meta.rig ? bossSculpt(type, { ...look, ...K.look }) : spawnModel(type, look), miss = d.bones.filter((b) => !r.bones[b.name]); if (!miss.length) return Object.assign(r, { list: d.bones.map((b) => ({ ...b, pos: r.rest[b.name] })) }); console.warn(type + ' model lacks bones: ' + miss.map((b) => b.name).join(' ')); r.dispose(); }
   return Object.assign(spawnRig(d, look), { list: d.bones });
 }
 
@@ -44,6 +45,11 @@ export class Boss {
     this.cue = opts.cue || null; /** Which fx.burst fits its insides: 'ember' | 'void' | 'venom' | ... */ this.burst = K.burst || 'rock'; this.debris = K.debris || 'rock';
   }
   flash(color, amount = 0.45) { if (this.dying) return; this.fl = amount; this.jolt = 1; this.u.uFlashCol.value.set(color || '#ffffff'); }
+  /** For the ribbon behind a real weapon (fx.blade), world places. K.blade: [bone, low end, tip, [attacks that cut]], ends as [x, y, z] in the bone. */
+  get cuts() { const B = this.K.blade; return !!B && !this.dying && !this.dead && !this.hid && B[3].includes(this.id); }
+  handPos(out) { return this._along(out, 1); }
+  tipPos(out) { return this._along(out, 2); }
+  _along(out, i) { const B = this.K.blade, b = B && this.b[B[0]]; if (!b) return out.copy(this.root.position); b.updateWorldMatrix(true, false); return out.set(...B[i]).applyMatrix4(b.matrixWorld); }
   // ---------- pose bookkeeping ----------
   lay(tab, k) { if (k <= 0) return; for (const [n, v] of tab) { const w = this.want[n]; if (w) for (let i = 0; i < 6; i++) w[i] += (v[i] - w[i]) * k; } }
   add(n, a = 0, b = 0, c = 0, d = 0, e = 0, f = 0) { const w = this.want[n]; if (w) { w[0] += a; w[1] += b; w[2] += c; w[3] += d; w[4] += e; w[5] += f; } }
@@ -139,7 +145,7 @@ export class Boss {
   // ---------- breaking off ----------
   /** Break a bone (and what hangs on it) off the body; it falls, bounces and lies there for a while. */
   shed(name, { v = [0, 3, 0], spin = 5, r = 0.25, stay = 5, out = 1 } = {}) {
-    const i = this.idx[name]; if (i === undefined || this.held[i]) return; for (const j of this.shedL) if (j.i === i) return; const b = this.bl[i]; if (b.scale.x < 0.05) return; this.root.updateMatrixWorld(); _m.multiplyMatrices(this.mesh.matrixWorld, this.m[i]); const q = new Q4(), p = new V3(), s = new V3(); _m.decompose(p, q, s); const lump = (this._lump ||= this._lumps())[i]; const ctr = lump.c.clone().multiplyScalar(this.scale).applyQuaternion(q).add(p);
+    const i = this.idx[name]; if (i === undefined || this.held[i]) return; if (this.dying && !this.loose && K_LOOSE(this.K, name)) { this.loose = true; this.rig.loosen?.((n) => this.K.loose.includes(n)); } for (const j of this.shedL) if (j.i === i) return; const b = this.bl[i]; if (b.scale.x < 0.05) return; this.root.updateMatrixWorld(); _m.multiplyMatrices(this.mesh.matrixWorld, this.m[i]); const q = new Q4(), p = new V3(), s = new V3(); _m.decompose(p, q, s); const lump = (this._lump ||= this._lumps())[i]; const ctr = lump.c.clone().multiplyScalar(this.scale).applyQuaternion(q).add(p);
     const P = this.root.position, dx = ctr.x - P.x, dz = ctr.z - P.z, l = Math.hypot(dx, dz) || 1, ry = this.root.rotation.y, c = cos(ry), n = sin(ry); this.held[i] = 1; for (let j = i + 1; j < this.par.length; j++) if (this.under(j, i)) this.held[j] = 2;
     this.shedL.push({ i, ctr, q, off: lump.c.clone().negate().multiplyScalar(this.scale), e: lump.e.clone().multiplyScalar(this.scale), v: new V3(v[0] * c + v[2] * n + dx / l * 2.2 * out, v[1], -v[0] * n + v[2] * c + dz / l * 2.2 * out), w: new V3((Math.random() - 0.5), (Math.random() - 0.5) * 0.6, (Math.random() - 0.5)).multiplyScalar(spin * 2), t: 0, stay, hit: false, r }); this._cue('shed', ctr.x, ctr.y, ctr.z, 1);
   }
@@ -163,4 +169,6 @@ export class Boss {
   spot(name, out = new V3()) { const i = this.idx[name]; if (i === undefined) return out.copy(this.root.position); this.root.updateMatrixWorld(); return this.pos(i, out).applyMatrix4(this.mesh.matrixWorld); }
   dispose() { this.dead = true; this.rig.dispose(); }
 }
+/** When a sculpted body starts to come apart (K.loose: its joints), nothing may stretch between the pieces any more. */
+const K_LOOSE = (K, name) => !!K.loose && K.loose.includes(name);
 const _eu = new THREE.Euler(), _t1 = new V3(), _t2 = new V3(), _q3 = new Q4(), _m3 = new M4(); export { COLD };

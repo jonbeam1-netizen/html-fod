@@ -4,6 +4,7 @@ import * as THREE from '../../lib/three.module.min.js';
 import { clamp, wrapA } from '../core/util.js';
 import { createAnimator, animReady, spawnBody, LIB } from './anim.js';
 import { actorMaterial, box, ball, cone, cyl, loft, ring, staticMesh, paint, place } from './rigkit.js';
+import { hasModel, spawnModel } from './model.js';
 import { person } from './heroes/standin.js';
 import { keyed, at, hips, hand, bodyKeys } from './heroes/poses.js';
 import { weaponMesh, offhandMesh } from './weapons.js';
@@ -23,20 +24,20 @@ const COPPER = '#c98b3a';
 const TOOL = {
   hammer: () => staticMesh([P(cyl(0.02, 0.022, 0.5, 6), '#6b4a30', [0, 0.14, 0]), P(box(0.1, 0.11, 0.22), '#70757f', [0, 0.4, 0.02])]),
   tongs: () => staticMesh([P(cyl(0.014, 0.014, 0.6, 5), '#3c3f47', [0.014, 0.22, 0]), P(cyl(0.014, 0.014, 0.6, 5), '#3c3f47', [-0.014, 0.22, 0]), paint(place(box(0.07, 0.26, 0.03), [0, 0.6, 0]), '#ff7a28', { glow: 1.6 })]),
-  ladle: () => staticMesh([P(cyl(0.02, 0.024, 1.05, 6), '#6a4a30', [0, 0.17, 0]), P(ball(0.075, 1), '#4a3020', [0, 0.7, 0])]),
+  ladle: () => staticMesh([P(cyl(0.024, 0.02, 1.05, 6), '#6a4a30', [0, -0.17, 0]), P(ball(0.075, 1), '#4a3020', [0, -0.7, 0])]),
   purse: () => staticMesh([P(ball(0.085, 1), '#6b4a2c', [0, 0.02, 0.03]), P(cyl(0.05, 0.035, 0.04, 8), COPPER, [0, 0.1, 0.03])]),
   coin: () => staticMesh([paint(place(cyl(0.03, 0.03, 0.012, 8), [0, 0.05, 0.05]), '#ffc93c', { glow: 0.5 })]),
 };
 const K0 = { hp: [0, 0, 0, 0, 0, 0], si: [0, 0, 0], ch: [0, 0, 0], hd: [0, 0, 0] }, loop = (d, keys) => ({ d, k: keyed([...keys.map(([t, q]) => [t / d, q]), [1, keys[0][1]]]) });
 const IRON = [0.17, -0.12, 0.34, -20, 0, 0], UP = { hp: [-2, -10, 0, -0.02, -0.03, 0.05], si: [-4, -6, 0], ch: [-6, -14, 0], hd: [14, 18, 0], HR: [-0.3, 0.3, 0.02, 6, 118, 0], HL: IRON }, HIT = { hp: [8, 8, 0, 0.02, 0.06, 0.1], si: [8, 6, 0], ch: [8, 10, 0], hd: [8, -8, 0], HR: [-0.12, -0.04, 0.46, 8, -4, 0], HL: [0.17, -0.03, 0.34, -20, 0, 0] }, BOUNCE = { ...HIT, hp: [6, 6, 0, 0.02, 0.05, 0.08], HR: [-0.14, 0.03, 0.42, 8, 20, 0] }, LOOK = { hp: [-2, 4, 0, 0, 0, 0.03], si: [0, 0, 0], ch: [-4, 10, 0], hd: [-2, 14, 8], HR: [-0.32, -0.34, 0.16, 0, 6, 0], HL: [0.12, 0.02, 0.42, -10, 34, 0] };
 const strike = (t) => [[t, UP], [t + 0.1, UP], [t + 0.27, HIT], [t + 0.38, BOUNCE]];
-const stirAt = (a) => ({ hp: [6 + Math.cos(a) * 3, Math.sin(a) * 6, 0, Math.sin(a) * 0.035, 0.02 + Math.cos(a) * 0.03, 0.04], si: [6, Math.sin(a) * 4, 0], ch: [8, Math.sin(a) * 8, 0], hd: [6, -Math.sin(a) * 6, 0], HR: [-0.06 + Math.sin(a) * 0.16, -0.02, 0.5 + Math.cos(a) * 0.09, Math.sin(a) * 8, -66 + Math.cos(a) * 7, 0], X: [1, 0, 0] });
-const HERB = (y, z) => ({ hp: [10, -6, 0, 0, 0.04, 0.05], si: [8, 0, 0], ch: [10, -10, 0], hd: [8, 4, 0], HR: [-0.2, -0.02, 0.46, 0, -64, 0], HL: [0.1, y, z, 0, 20, 0], X: [0, 0, 0] });
+const stirAt = (a) => ({ hp: [6 + Math.cos(a) * 3, Math.sin(a) * 6, 0, Math.sin(a) * 0.035, 0.02 + Math.cos(a) * 0.03, 0.04], si: [6, Math.sin(a) * 4, 0], ch: [8, Math.sin(a) * 8, 0], hd: [6, -Math.sin(a) * 6, 0], HR: [-0.06 + Math.sin(a) * 0.16, -0.02, 0.5 + Math.cos(a) * 0.09, Math.sin(a) * 8, 114 + Math.cos(a) * 7, 0], X: [1, 0, 0] });
+const HERB = (y, z) => ({ hp: [10, -6, 0, 0, 0.04, 0.05], si: [8, 0, 0], ch: [10, -10, 0], hd: [8, 4, 0], HR: [-0.2, -0.02, 0.46, 0, 116, 0], HL: [0.1, y, z, 0, 20, 0], X: [0, 0, 0] });
 const COUNT = { hp: [2, 0, 0, 0, 0, 0.02], si: [6, 0, 0], ch: [8, 6, 0], hd: [18, 6, 0], HL: [0.12, -0.2, 0.32, -30, 60, 0] }, WAVE = (p, z) => ({ hp: [-2, -6, 0, -0.03, 0, 0], si: [-2, 0, 0], ch: [-4, -10, 0], hd: [-6, 12, -8], HL: [0.16, -0.28, 0.28, -30, 50, 0], HR: [-0.3, 0.12, z, 0, p, 0] });
 const JOB = {
   brannoc: { base: 'idle', ahead: 0.98, r: 'hammer', l: 'tongs', stand: [4, 0, 0, 0, 0, 0.07], rest: { HR: [-0.32, -0.36, 0.14, 10, -20, 0], HL: [0.3, -0.36, 0.2, -10, -10, 0] },
     work: loop(6.2, [...strike(0), ...strike(0.95), ...strike(1.9), [2.62, HIT], [2.76, BOUNCE], [2.88, HIT], [3.02, BOUNCE], [3.5, LOOK], [4.3, { ...LOOK, HL: [0.1, 0.04, 0.42, 40, 40, 0] }], [5.1, { ...LOOK, HL: [0.12, -0.02, 0.44, -20, 20, 0] }], [5.7, { ...UP, HR: [-0.3, 0.05, 0.12, 0, 80, 0] }]]) },
-  ysolde: { base: 'idle', ahead: 1.05, r: 'ladle', two: -0.2, stand: [2, 0, 0, 0, 0, 0.02], rest: { HR: [-0.18, 0.02, 0.44, 0, -62, 0], HL: [0.2, -0.3, 0.24, 0, 40, 0] },
+  ysolde: { base: 'idle', ahead: 1.05, r: 'ladle', two: -0.2, stand: [2, 0, 0, 0, 0, 0.02], rest: { HR: [-0.18, 0.02, 0.44, 0, 118, 0], HL: [0.2, -0.3, 0.24, 0, 40, 0] },
     work: loop(11, [...Array.from({ length: 25 }, (_, i) => [i * 0.29, stirAt(i * Math.PI / 4)]), [7.7, HERB(-0.3, 0.2)], [8.4, HERB(0.02, 0.5)], [8.7, HERB(0.06, 0.52)], [9, HERB(0.0, 0.5)], [9.3, HERB(0.06, 0.52)], [9.6, HERB(-0.02, 0.48)], [10.2, { ...stirAt(0), hp: [14, 0, 0, 0, 0.1, 0.08], hd: [14, 0, 8] }]]) },
   silas: { base: 'idle', l: 'purse', r: 'coin', stand: [0, 0, 0, 0, 0, 0], rest: { HR: [-0.22, -0.16, 0.36, 40, 50, 0], HL: [0.14, -0.26, 0.28, -30, 60, 0] },
     work: loop(10, [...Array.from({ length: 14 }, (_, i) => [i * 0.42, { ...COUNT, HR: i % 2 ? [0.06, -0.11, 0.35, 40, 40, 0] : [-0.1, -0.03 + (i % 4) * 0.01, 0.4, 20, 60, 0], hd: [18, i % 4 ? 6 : 2, i % 4 ? 0 : 5] }]), [6.3, WAVE(70, 0.3)], [6.7, WAVE(100, 0.24)], [7, WAVE(50, 0.36)], [7.35, WAVE(104, 0.22)], [7.65, WAVE(50, 0.36)], [8, WAVE(104, 0.22)], [8.3, WAVE(60, 0.32)], [9.1, { ...WAVE(60, 0.3), HR: [-0.2, -0.16, 0.36, 30, 50, 0] }]]) },
@@ -45,8 +46,8 @@ const JOB = {
   guard: { base: 'idle', spear: true, stand: [0, 0, 0, 0, 0, 0], rest: { HL: [0.25, -0.38, 0.1, 40, 30, 0] },
     work: loop(9, [[0, { ...K0 }], [2, { ...K0, hd: [0, 34, 0], ch: [0, 8, 0] }], [4, { ...K0, hd: [0, 30, 0], ch: [0, 8, 0] }], [5.4, { ...K0, hd: [2, -30, 0], ch: [0, -8, 0], hp: [0, 0, 0, -0.04, 0, 0] }], [7.4, { ...K0, hd: [2, -28, 0], ch: [0, -8, 0], hp: [0, 0, 0, -0.04, 0, 0] }]]) },
 }, geo = {}, b6 = new Float32Array(6), bb = new THREE.Box3();
-/** The ONE place a townsman's body is made (swap for spawnModel(id) when the sculpted ones exist). */
-const makeBody = (id) => spawnBody(id, geo[id] || (geo[id] = BODY[id]().bake()), actorMaterial());
+/** The ONE place a townsman's body is made (the sculpted one as soon as its name stands in assets/models/index.json). */
+const makeBody = (id) => (hasModel(id) ? spawnModel(id) : spawnBody(id, geo[id] || (geo[id] = BODY[id]().bake()), actorMaterial()));
 export function createNpc(id) {
   if (!JOB[id]) id = 'guard'; const J = JOB[id], rig = makeBody(id), an = createAnimator(rig.bones), root = rig.root, B = rig.bones; let t = Math.random() * J.work.d, look = 0, w = 1, stay = 0, life = Math.random() * 20, butt = 0;
   for (const [h, n] of [['grip_r', J.r], ['grip_l', J.l]]) if (n) B[h].add(held(TOOL[n]())); if (J.spear) { const m = weaponMesh({ fam: 'spear', il: 1, rar: 0 }); B.grip_r.add(m); m.geometry.computeBoundingBox(); butt = -bb.copy(m.geometry.boundingBox).min.y; } if (J.lamp) B.grip_l.add(offhandMesh({ fam: 'lantern', il: 1, rar: 0 }));

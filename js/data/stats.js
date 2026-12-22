@@ -21,7 +21,9 @@ export function derive(h, floorLvl = 0) {
   const d = { b, st, leg, fam, F, level: h.level };
   d.power = (w ? itemDamage(w) : weaponPower(1) * 0.6) * (1 + g('dmg') / 100) * (h.cls === 'knight' ? 1.18 : 1);           // what one plain hit of 1.0 does (one-handed steel is slower to kill with: the Knight's arm makes up for part of it)
   d.basicMul = (1 + st.might * 0.025) * (1 + g('basic') / 100); d.moveMul = (1 + st.focus * 0.025) * (1 + g('move') / 100); d.elemMul = (1 + st.focus * 0.02) * (1 + g('elem') / 100);
-  d.speed = Math.min(1.6, 1 + st.finesse * 0.01 + g('speed') / 100); d.crit = 5 + st.finesse * 0.5 + g('crit') + (F.crit || 0); d.critMul = 1.6 + g('critd') / 100;
+  // Speed and critical chance level off. What goes over is not lost: more speed makes plain hits harder, more chance makes criticals harder.
+  const fast = 1 + st.finesse * 0.01 + g('speed') / 100, sure = 5 + st.finesse * 0.5 + g('crit') + (F.crit || 0);
+  d.speed = Math.min(1.6, fast); d.basicMul *= 1 + (fast - d.speed) * 0.5; d.crit = sure <= 60 ? sure : 60 + 20 * (1 - Math.exp((60 - sure) / 30)); d.critMul = 1.6 + g('critd') / 100 + (sure - d.crit) * 0.005;
   d.maxHp = Math.round((c.life + (h.level - 1) * 11 + st.grit * 7 + g('life')) * (1 + g('lifep') / 100) * (1 + (h.level - 1) * 0.022));
   if (floorLvl > h.level + 2) { d.lifted = true; d.power = Math.max(d.power, weaponPower(floorLvl) * 0.8 * (1 + (floorLvl - h.level) * 0.025)); d.maxHp = Math.max(d.maxHp, Math.round((c.life + floorLvl * 11 + 40) * (1 + floorLvl * 0.022) * 0.8)); armor = Math.max(armor, armorPower(floorLvl) * 2.6); }
   d.armor = armor * (1 + g('armor') / 100) * (1 + st.grit * 0.01);

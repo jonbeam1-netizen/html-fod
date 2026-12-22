@@ -35,7 +35,7 @@ const STYLE = {
     motifs: [['watchers', 3], ['doors', 3], ['plain', 1]] },
 };
 const PROPS = { crypt: ['urn', 'pot', 'urn', 'crate'], hell: ['barrel', 'crate', 'barrel', 'urn'], abyss: ['urn', 'urn', 'crate'], blight: ['pot', 'pot', 'barrel'], dread: ['urn', 'crate'] };
-const PROP_R = { barrel: 0.45, crate: 0.5, urn: 0.38, pot: 0.34 };
+const PROP_R = { keg: 0.45, barrel: 0.45, crate: 0.5, urn: 0.38, pot: 0.34 };
 
 // ---------- the canvas ----------
 class Work {
@@ -47,7 +47,7 @@ class Work {
     this.used = new Uint8Array(N * N);                                  // 1 = something stands here
     this.secretCell = new Uint8Array(N * N);                            // 1 = behind a cracked wall
     this.faces = new Set(); this.rooms = []; this.cors = []; this.doors = []; this.packs = [];
-    this.out = { spawns: [], chests: [], shrines: [], props: [], cracks: [], traps: [], torches: [], deco: [] };
+    this.out = { spawns: [], chests: [], shrines: [], props: [], cracks: [], traps: [], torches: [], deco: [], npcs: [] };
   }
   at(x, y) { return x < 0 || y < 0 || x >= N || y >= N ? SOLID : this.g[y * N + x]; }
   set(x, y, v) { this.g[y * N + x] = v; }
@@ -283,7 +283,13 @@ function addChest(W, R, kind, mimic = false) {
 }
 function addShrine(W, R) {
   const s = takeWall(W, R, [0]) || takeWall(W, R, [1, 3]); if (!s) return false;
-  W.out.shrines.push({ id: 's' + W.out.shrines.length, ...against(s, 1), kind: W.rng.pick(['wrath', 'haste', 'stone', 'greed']), r: 0.6 }); return true;
+  W.out.shrines.push({ id: 's' + W.out.shrines.length, ...against(s, 1), kind: W.rng.pick(['wrath', 'haste', 'stone', 'greed', ...(W.info.level > 1 ? ['blood'] : [])]), r: 0.6 }); return true;
+}
+/** Silas has set up in a side room: no monsters wait in there, two candle stands light his wares. */
+function addTrader(W, rooms) {
+  for (const R of rooms) { if (R.w < 6 || R.h < 6 || W.out.shrines.some((s) => s.x > R.x * CELL && s.x < (R.x + R.w) * CELL && s.z > R.y * CELL && s.z < (R.y + R.h) * CELL)) continue; const s = takeWall(W, R, [0], 2); if (!s || !W.free(s.x - 1, s.y) || !W.free(s.x + 1, s.y)) continue;
+    const p = against(s, 0.8); W.out.npcs.push({ id: 'silas', ...p }); R.camp = true; for (const k of [-1, 1]) { W.used[s.y * N + s.x + k] = 1; W.out.deco.push({ kind: 'candles', x: p.x + k * 1.7, z: p.z - 0.35, a: 0, s: 1, v: k > 0 ? 1 : 2 }); } return true; }
+  return false;
 }
 /** Big things that stand on their own cells. */
 function solidDeco(W, kind, cells, a = 0, more = {}) { for (const [x, y] of cells) if (!W.free(x, y)) return false; let x = 0, z = 0; for (const c of cells) { stand(W, c[0], c[1]); x += wx(c[0]); z += wx(c[1]); } W.out.deco.push({ kind, x: x / cells.length, z: z / cells.length, a, s: 1, cells: cells.map((c) => [...c]), ...more }); return true; }
@@ -330,6 +336,12 @@ function placeProps(W, R, n) {
   for (const s of spots) { if (n <= 0) return; if (!W.free(s.x, s.y)) continue; W.used[s.y * N + s.x] = 1; const k = s.w ? r.int(2, 4) : r.int(1, 2); let m = 0;
     for (let t = 0; t < 14 && m < k; t++) { const kind = r.pick(kinds), rad = PROP_R[kind], lim = 1 - rad - 0.08; let ox = r.range(-lim, lim), oz = r.range(-lim, lim); if (s.dx) ox = s.dx * (lim - (m ? r() * 0.9 : 0)); if (s.dy) oz = s.dy * (lim - (m ? r() * 0.9 : 0)); const x = wx(s.x) + ox, z = wx(s.y) + oz;
       if (P.some((o) => Math.hypot(o.x - x, o.z - z) < o.r + rad + 0.06)) continue; P.push({ id: 'p' + P.length, x, z, kind, r: rad }); m++; n--; } }
+}
+/** Fire kegs stand where monsters stand: near a pack, out in the open, so there is something to do with them. */
+function addKegs(W, n) {
+  const r = W.rng, P = W.out.props, K = []; for (const o of r.shuffle([...W.packs])) { if (K.length >= n) return; const l = [];
+    for (let y = -2; y <= 2; y++) for (let x = -2; x <= 2; x++) { const cx = Math.floor(o.x / CELL) + x, cy = Math.floor(o.z / CELL) + y; if (Math.abs(x) + Math.abs(y) < 1 || !W.free(cx, cy)) continue; let ok = true; for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) if (W.at(cx + a, cy + b) !== FLOOR) ok = false; if (ok && !W.out.spawns.some((s) => Math.hypot(s.x - wx(cx), s.z - wx(cy)) < 1.1) && !K.some((k) => Math.hypot(k.x - wx(cx), k.z - wx(cy)) < 14)) l.push([cx, cy]); }
+    if (!l.length) continue; const [x, y] = r.pick(l); W.used[y * N + x] = 1; const k = { id: 'p' + P.length, x: wx(x), z: wx(y), kind: 'keg', r: PROP_R.keg }; P.push(k); K.push(k); }
 }
 function cellsFor(W, own) { const l = []; for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const c = y * N + x; if (W.own[c] === own && W.g[c] === FLOOR && !W.used[c]) l.push([x, y]); } return l; }
 /** One pack: a leader spot, the rest close around it. Small bodies keep a little space between them. */
@@ -420,15 +432,17 @@ function makeFloor(W) {
   if (W.info.level > 1 && r.chance(0.55)) sealChest(W, r.shuffle(rest.filter((R) => R.w >= 8 && R.h >= 7 && R.type !== 'trap' && R.type !== 'maze' && R.type !== 'loot')));
   const plain = r.shuffle(rest.filter((R) => R.type !== 'loot')), nc = r.int(1, 2); for (let i = 0; i < nc && i < plain.length; i++) addChest(W, plain[i], 'wood', d >= 4 && r.chance(0.18));
   const ns = r.int(1, 2); let made = 0; for (const R of r.shuffle([...plain])) if (made < ns && addShrine(W, R)) made++; if (!made) for (const R of rest) if (addShrine(W, R)) break;
+  if (W.info.level > 1 && r.chance(0.25)) addTrader(W, plain);
   let last = ''; for (const R of W.rooms) { if (R.type === 'secret' || R.type === 'trap' || R.type === 'start' || R.maze) continue; let m = R.type === 'exit' ? { crypt: 'guard', hell: 'guard', blight: 'shrooms' }[theme] || 'plain' : r.weighted(s.motifs); if (m === last) m = r.weighted(s.motifs); if (R.columns && STANDING.includes(m)) m = 'plain'; last = m; furnish(W, R, m); }
   finishLights(W, s.torch); for (const R of W.rooms) placeProps(W, R, R.type === 'start' ? 3 : R.type === 'secret' ? 4 : R.type === 'loot' ? 6 : r.int(3, 7));
   // monsters: every pack goes where there is most room per pack so far
-  const goal = clamp(d === 1 ? 45 : d === 2 ? 60 : 66 + d * 2.2, 45, 106), zones = []; for (const R of W.rooms) { if (R.type === 'start' || R.type === 'secret') continue; const c = cellsFor(W, R.n + 1); zones.push({ c, R, n: 0, v: c.length * ({ hall: 1.25, loot: 1.5, trap: 0.6, exit: 0.9, maze: 0.42 }[R.type] || 1) }); }
+  const goal = clamp(d === 1 ? 45 : d === 2 ? 60 : 66 + d * 2.2, 45, 106), zones = []; for (const R of W.rooms) { if (R.type === 'start' || R.type === 'secret' || R.camp) continue; const c = cellsFor(W, R.n + 1); zones.push({ c, R, n: 0, v: c.length * ({ hall: 1.25, loot: 1.5, trap: 0.6, exit: 0.9, maze: 0.42 }[R.type] || 1) }); }
   for (const C of W.cors) { const c = cellsFor(W, 1000 + C.n); if (c.length >= 15 && !C.trap) zones.push({ c, n: 0, v: c.length * 0.3 }); }
   let total = 0, pack = 0; const best = zones.filter((q) => q.R && q.c.length > 25 && (q.R.type === 'hall' || q.R.type === 'exit' || q.R.type === 'loot')), champ = best.length ? r.pick(best) : zones[zones.length - 1];
   const put = (z, plan) => { const m = addPack(W, z.c, plan, pack); z.n++; if (m) { total += m; pack++; } else z.v = 0; };
   put(champ, packPlan(r, d, true, true)); for (const z of zones) if (z.R?.type === 'loot' && z !== champ) put(z, packPlan(r, d, true, false));
   for (let g = 0; g < 60 && total < goal - 3; g++) { zones.sort((a, b) => b.v / (b.n + 1) - a.v / (a.n + 1)); put(zones[0], packPlan(r, d, r.chance(d === 1 ? 0.12 : 0.3 + d * 0.01), false)); }
+  addKegs(W, r.int(2, 4));
   return true;
 }
 
@@ -461,7 +475,7 @@ function finish(W, seed) {
   const mv = (o) => ({ ...o, x: o.x + ox, z: o.z + oz }), sp = (c) => ({ x: wx(c.x) + ox, z: wx(c.y) + oz }), o = W.out, start = sp(W.start);
   return { id: W.info.id, kind: W.info.kind || 'floor', theme: W.info.theme, boss: W.info.boss || null, look: lookFor(W.info, seed), seed, w, h, grid, rooms: W.rooms.map((R) => ({ id: R.id, x: R.x - x0, y: R.y - y0, w: R.w, h: R.h, type: R.type })),
     start, waypoint: { x: start.x - 2.8, z: start.z }, portal: { x: start.x + 2.8, z: start.z }, exit: W.exit ? { ...sp(W.exit), a: Math.PI } : null, stash: W.stash ? mv(W.stash) : null, bossSpot: W.boss ? sp(W.boss) : null,
-    spawns: o.spawns.map(mv), chests: o.chests.map(mv), shrines: o.shrines.map(mv), props: o.props.map(mv), cracks: o.cracks.map((c) => ({ id: c.id, cx: c.cx - x0, cy: c.cy - y0 })), traps: o.traps.map(mv), torches: o.torches.map(mv),
+    spawns: o.spawns.map(mv), chests: o.chests.map(mv), shrines: o.shrines.map(mv), npcs: o.npcs.map(mv), props: o.props.map(mv), cracks: o.cracks.map((c) => ({ id: c.id, cx: c.cx - x0, cy: c.cy - y0 })), traps: o.traps.map(mv), torches: o.torches.map(mv),
     deco: o.deco.map((q) => { const t = mv(q); if (q.cells) t.cells = q.cells.map(([x, y]) => [x - x0, y - y0]); return t; }), doors: W.doors.map((q) => ({ x: q.x - x0, y: q.y - y0, w: q.w, dir: q.dir })), loops: W.loops || 0 };
 }
 /** Everything that could be wrong with a plan, as short texts. Empty list = good. */
@@ -473,7 +487,7 @@ export function checkPlan(p) {
   if (hidden && !p.cracks.length) bad.push('cut-off part without a crack'); if (!hidden && p.cracks.length) bad.push('secret room is not secret');
   for (let x = 0; x < w; x++) if (grid[x] || grid[(h - 1) * w + x]) { bad.push('floor at the rim'); break; } for (let y = 0; y < h; y++) if (grid[y * w] || grid[y * w + w - 1]) { bad.push('floor at the rim'); break; }
   const on = (l, n, hid) => { for (const o of l) if (cell(o.x, o.z) !== FLOOR) bad.push(n + ' not on floor'); else if (d[idx(o)] < 0 && !hid) bad.push(n + ' out of reach'); };
-  on([p.start], 'start'); on([p.waypoint], 'waypoint'); on([p.portal], 'portal spot'); if (p.kind === 'town') { on([p.gate], 'gate'); on(p.npcs, 'townsfolk'); return bad; } if (p.exit) on([p.exit], 'exit'); else bad.push('no exit'); if (p.bossSpot) on([p.bossSpot], 'boss'); on(p.spawns, 'monster'); on(p.chests, 'chest', true); on(p.shrines, 'shrine'); on(p.props, 'prop', true); on(p.traps, 'trap');
+  on([p.start], 'start'); on([p.waypoint], 'waypoint'); on([p.portal], 'portal spot'); if (p.kind === 'town') { on([p.gate], 'gate'); on(p.npcs, 'townsfolk'); return bad; } if (p.exit) on([p.exit], 'exit'); else bad.push('no exit'); if (p.bossSpot) on([p.bossSpot], 'boss'); on(p.npcs || [], 'trader'); on(p.spawns, 'monster'); on(p.chests, 'chest', true); on(p.shrines, 'shrine'); on(p.props, 'prop', true); on(p.traps, 'trap');
   for (const q of p.spawns) if (Math.hypot(q.x - p.start.x, q.z - p.start.z) < 12) { bad.push('monster too close to the start'); break; }
   for (const q of p.props) for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (cell(q.x + a * q.r * 0.95, q.z + b * q.r * 0.95) !== FLOOR) { bad.push('prop pokes into a wall'); break; }
   for (const q of p.doors) for (let i = 0; i < q.w; i++) { const x = (q.x + (q.dir === 'ns' ? i : 0) + 0.5) * CELL, z = (q.y + (q.dir === 'ns' ? 0 : i) + 0.5) * CELL; if (p.props.some((o) => Math.hypot(o.x - x, o.z - z) < 2)) { bad.push('prop in a doorway'); break; } }

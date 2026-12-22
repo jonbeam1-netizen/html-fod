@@ -10,7 +10,7 @@ const { sin, cos, PI, max } = Math;
 const ROCK = '#2b2426', DARK = '#1b1618', HOT = '#ff5212', HORN = '#4a3c34', IRON = '#5a5450';
 
 function skeleton(b) {
-  b.bone('hips', null, [0, 2.3, 0]).bone('spine', 'hips', [0, 0.5, 0.05]).bone('chest', 'spine', [0, 0.75, 0.12]).bone('neck', 'chest', [0, 0.55, 0.5]).bone('head', 'neck', [0, 0.2, 0.38]).bone('jaw', 'head', [0, -0.16, 0.12]);
+  b.bone('hips', null, [0, 2.3, 0]).bone('spine', 'hips', [0, 0.5, 0.05]).bone('chest', 'spine', [0, 0.75, 0.12]).bone('neck', 'chest', [0, 0.6, 0.52]).bone('head', 'neck', [0, 0.34, 0.42]).bone('jaw', 'head', [0, -0.16, 0.12]);
   for (const [n, s] of [['R', -1], ['L', 1]]) b.bone('ua' + n, 'chest', [s * 1.2, 0.42, 0.12]).bone('fa' + n, 'ua' + n, [0, -1.3, 0]).bone('ha' + n, 'fa' + n, [0, -1.25, 0]);
   b.bone('wep', 'haR', [0, -0.22, 0.1]); for (const [n, s] of [['R', -1], ['L', 1]]) b.bone('th' + n, 'hips', [s * 0.62, -0.1, 0]).bone('sh' + n, 'th' + n, [0, -1.12, 0]).bone('ft' + n, 'sh' + n, [0, -0.93, 0]);
   b.bone('tail1', 'hips', [0, 0.05, -0.55]).bone('tail2', 'tail1', [0, -0.25, -0.65]).bone('tail3', 'tail2', [0, -0.22, -0.65]).bone('tail4', 'tail3', [0, -0.15, -0.6]);
@@ -43,7 +43,7 @@ function shape(b) {
 }
 
 const K = {
-  skeleton, shape, burst: 'ember', debris: 'rock', rim: '#ff9a5a', rimP: 0.35, glow: [1, 0.75, 0.95, 1.2], stride: 1.15,
+  skeleton, shape, burst: 'ember', debris: 'rock', rim: '#ff9a5a', rimP: 0.6, look: { eye: '#ff6a1a', shine: 0.75, fill: 0.34, env: 0.9 }, blade: ['wep', [0, 1.0, 0.7], [0, 2.95, 0.6], ['cleave', 'slam']], loose: ['spine', 'chest', 'neck', 'head', 'uaR', 'uaL', 'thR', 'thL', 'tail1'], glow: [1, 0.95, 1.3, 1.7], stride: 1.15,
   legs: [{ u: 'thR', l: 'shR', e: 'ftR', ch: 'fR', ank: 0.26, pole: [-0.25, 0, 1] }, { u: 'thL', l: 'shL', e: 'ftL', ch: 'fL', ank: 0.26, pole: [0.25, 0, 1] }],
   arms: [{ u: 'uaR', l: 'faR', e: 'haR', ch: 'R', pole: [-0.8, 0.1, -1] }, { u: 'uaL', l: 'faL', e: 'haL', ch: 'L', pole: [0.8, 0.1, -1] }],
   soft: [{ bones: ['tail1', 'tail2', 'tail3', 'tail4'], tip: 0.7, end: [0, -0.1, -1], g: 7, stiff: 5, wind: 1.6 }, { bones: ['chain1', 'chain2', 'chain3'], tip: 0.5, g: 20, stiff: 0.2, damp: 1.4, wind: 0.2 }],
@@ -81,6 +81,8 @@ const K = {
     throw: { w: [[0.42, { hips: [0.55, -0.2, 0, 0, -0.95, 0.1], spine: [0.45], chest: [0.4, -0.35], head: [-0.2], R: [-2.2, 1.6, -0.2], L: [1.0, 0.35, 2.0], W: [-0.4, -0.3, -0.8, 0, -1, 0], fR: [-1.1, 0, -0.5], fL: [1.05, 0, 0.6] }], [1, { hips: [-0.15, 0.55, 0, 0.1, -0.35, -0.4], spine: [-0.2, 0.35], chest: [-0.25, 0.5], head: [-0.35, -0.6], jaw: [0.35], R: [-1.6, 2.2, 1.9], L: [1.7, 3.9, -1.4], pL: [1, -0.2, 0.3], W: [-0.2, 0.3, 0.9, 0, -1, 0], fR: [-1.0, 0, 0.6], fL: [1.15, 0, -0.9] }]],
       s: [[0.3, { hips: [0.15, -0.45, 0, -0.1, -0.2, 0.4], spine: [0.1, -0.3], chest: [0.05, -0.45], head: [-0.5, 0.4], jaw: [0.6], R: [-2.5, 1.5, -0.6], L: [0.8, 4.6, 1.9], pL: [1, 0, 0], W: [-0.5, -0.3, -0.7, 0, -1, 0], fR: [-1.0, 0, 0.6], fL: [1.1, 0, -0.7] }]] },
   },
+  /** The face looks up at the players' camera, however deep he stoops (less so when he runs you down, horns first), the jaw burns open; and he swells a little with every phase. */
+  late(a, s, dt) { const k = 1 + 0.055 * (max(1, a.phase) - 1); if (a.first) a.grow = k; a.grow += (k - a.grow) * (1 - Math.exp(-2.2 * dt)); const sc = (a.o.scale ?? 1) * (K.size || 1) * a.grow; a.scale = sc; a.mesh.scale.setScalar(sc); if (a.dying) return; const w = a.want, p = w.hips[0] + w.spine[0] + w.chest[0] + w.neck[0] + w.head[0], up = clamp01((p + 0.42) / 1) * (a.id === 'charge' && a.st !== 'idle' ? 0.35 : 0.95); w.neck[0] -= up * 0.35; w.head[0] -= up * 0.6; w.jaw[0] += 0.32; },
   phase(a, p, old) { if (!old) { for (const n of ['slabL', 'slabR', 'slabB']) a.show(n, p >= 2 ? 0 : 1); a.show('slabF', p >= 3 ? 0 : 1); return; } if (p >= 2 && old < 2) { a.shed('slabL', { v: [2, 6, -2] }); a.shed('slabR', { v: [-2, 6.5, -2] }); a.shed('slabB', { v: [0, 6, -4] }); } if (p >= 3) a.shed('slabF', { v: [0, 5, 4] }); },
   death: { dur: 3.9, rate: 8,
     keys: [[0.14, { hips: [-0.25, 0.2, 0.1, 0, -0.2, -0.5], spine: [-0.3], chest: [-0.4], head: [-0.5], jaw: [0.9], R: [-2.5, 2.8, -0.6], L: [0.5, 2.6, 1.0], W: [-0.6, 0.5, -0.6, 0, -1, 0], fR: [-1.2, 0, -0.9], fL: [1.1, 0, 0.2] }], [0.34, { hips: [0.15, 0, 0, 0, -1.15, 0], spine: [0.2], chest: [0.1], head: [-0.7], jaw: [0.9], R: [-1.9, 0.9, 1.0], L: [0.4, 2.2, 1.1], W: [-0.4, -0.3, 0.9, 0, -1, 0], fR: [-1.0, 0, -1.0], fL: [1.0, 0, -0.9] }, 'in'], [0.6, { hips: [0.45, 0, 0.06, 0, -1.3, 0.1], spine: [0.45], chest: [0.4], neck: [0.3], head: [0.45], jaw: [0.3], R: [-1.7, 0.5, 1.3], L: [1.2, 0.45, 1.6], W: [-0.5, -0.2, 0.9, 0, -1, 0], fR: [-1.0, 0, -1.0], fL: [1.0, 0, -0.9] }]],

@@ -21,7 +21,7 @@ import { DOLLS } from './heroes/standin.js';
 import { actorMaterial } from './rigkit.js';
 import { hasModel, spawnModel } from './model.js';
 import { weaponMesh, offhandMesh, flaskMesh, GRIP2, TIP } from './weapons.js';
-import { armourMesh, lookOf } from './gear.js'; // how loot looks: docs/LOOT-LOOKS.md
+import { armourMesh, blanks, lookOf } from './gear.js'; // how loot looks: docs/LOOT-LOOKS.md
 import { bodyKeys, handKeys, hand, nockHand, ground, spine, at, X } from './heroes/poses.js';
 import { Life, WAY } from './heroes/stance.js'; // how each class stands, breathes, fidgets and runs
 import { plan, kindOf, CARRY, SHIELD, GUARD, LANTERN, DOWN, DASH, DRINK, recRate } from './heroes/moves.js';
@@ -38,13 +38,13 @@ const WHOLE = new Set(['dash', 'lunge', 'rush', 'leap', 'vault', 'floored', 'get
 class Hero {
   constructor(cls) {
     this.cls = cls; this.way = WAY[cls]; this.life = new Life(cls); this.act = 0; this.drT = 1; this.drW = 0; this.swT = -9; this.swN = -1; this.chain = false; this.brake = 0; this.rig = makeBody(cls); this.root = this.rig.root; this.an = new Animator(this.rig.bones); this.u = this.rig.u; this.flashA = 0; this.gear = {}; this.fam = 'sword'; this.kind = 'one'; this.wm = this.om = null; this.spin = 0; this.shW = 0; this.blk = 0; this.two = 0; this.airW = 0; this.land = 0; this.wasAir = 0; this.tail = null; this.lastAct = ''; this.actN = 0; this.time = Math.random() * 10; this.draw = 0; this.wallT = 0;
-    this.st = { hold: { two: 0, w: 0 }, lean: [0, 0], low: { clip: 'jump_loop', t: 0, w: 0 }, pose: (an, O, dt) => this.pose(an, O, dt) }; this.setGear({});
+    this.st = { hold: { two: 0, w: 0 }, lean: [0, 0], low: { clip: 'jump_loop', t: 0, w: 0 }, pose: (an, O, dt) => this.pose(an, O, dt) }; this.blank = blanks(this.rig, cls); this.rig.mesh.add(...this.blank); this.setGear({});
   }
   setGear({ weapon = null, offhand = null, helm = null, chest = null, gloves = null, boots = null } = {}) {
     for (const m of [this.wm, this.om, this.am]) if (m) m.removeFromParent(); this.wm = this.om = this.am = null; const B = this.rig.bones, fam = weapon?.fam || 'sword', u = this.rig.u; this.fam = fam; this.kind = kindOf(fam); this.gear = { weapon, offhand, helm, chest, gloves, boots };
     if (weapon) { this.wm = weaponMesh(weapon, { u }); B[this.kind === 'bow' ? 'grip_l' : 'grip_r'].add(this.wm); } const free = this.kind === 'one' || this.kind === 'dagger' || !weapon;
     if (offhand && free) { this.om = offhandMesh(offhand, { u }); if (this.om.userData.mount) { this.om.position.set(...SHIELD.at); this.om.quaternion.set(...this.om.userData.mount.q); } else if (offhand.fam !== 'lantern') { this.om.rotation.y = Math.PI / 2; this.om.position.set(0.09, 0, -0.07); } B.grip_l.add(this.om); } this.shield = !!this.om && offhand.fam === 'shield'; this.lamp = !!this.om && offhand.fam === 'lantern';
-    this.am = armourMesh(this.rig, this.cls, helm, chest, !!(weapon || offhand || helm || chest)); if (this.am) this.rig.mesh.add(this.am); // helm and chest: one skinned piece on the same bones
+    this.bulk = this.cls === 'barbarian' && !!chest && (this.kind === 'two' || this.kind === 'scythe'); /* over a breastplate he carries the big weapon further out */ this.am = armourMesh(this.rig, this.cls, helm, chest, gloves, boots, this.shield ? 'shield' : null); if (this.am) this.rig.mesh.add(this.am); this.blank[0].visible = !this.am; this.blank[1].visible = !this.wm && !this.om; // helm, chest, gloves, boots: one skinned piece on the same bones
     const best = !this.rig.wear && (chest || helm); tint.copy(WHITE); if (best) { const K = lookOf(best); tint.lerp(new THREE.Color(K.A.metal[2]), 0.10).multiplyScalar(1.02 + 0.03 * K.rar); } this.tintBase = (this.tintBase || new THREE.Color()).copy(tint); this.u.uTint.value.copy(tint); this.an.ease(0.2); return this;
   }
   /** One full turn of the body between a and b of the act. */
@@ -84,7 +84,7 @@ class Hero {
     const clip = pl && pl.clip && !pl.carry && !K, hit = s.act && s.act.name === 'hit'; if (hit) { an.turn('spine_01', -7 * D, 0, 0, O); an.turn('spine_03', -12 * D, 14 * D, 0, O); an.turn('Head', 16 * D, 0, 0, O); an.fk(O); }
     if (K && (K.HR || K.HL)) { if (!K.HR && C.HR) hand(an, O, 'r', at(C.HR, 0, h6), 1); handKeys(an, O, K, pl.x, 1, !!pl.front); }
     else if (pl && pl.arm) { handKeys(an, O, pl.arm, pl.x ?? pl.lean, 1, true); }
-    else if (!clip) { if (C.HR) { at(C.HR, 0, h6); for (let i = 0; i < 6; i++) h6[i] += L.dR[i] * c; hand(an, O, 'r', h6, 1); } else { const g = this.shield ? this.blk : 0; for (let i = 0; i < 6; i++) h6[i] = lerp(W.one[i], GUARD[i], g) + L.dR[i] * c; hand(an, O, 'r', h6, lerp(1, 0.7, an.mw), false, 'aim'); } if (C.HL) handKeys(an, O, { HL: C.HL }, 0); }
+    else if (!clip) { if (C.HR) { at(C.HR, 0, h6); for (let i = 0; i < 6; i++) h6[i] += L.dR[i] * c; if (this.bulk) { h6[0] -= 0.05; h6[2] += 0.18; h6[1] -= 0.02; } hand(an, O, 'r', h6, 1); } else { const g = this.shield ? this.blk : 0; for (let i = 0; i < 6; i++) h6[i] = lerp(W.one[i], GUARD[i], g) + L.dR[i] * c; hand(an, O, 'r', h6, lerp(1, 0.7, an.mw), false, 'aim'); } if (C.HL) handKeys(an, O, { HL: C.HL }, 0); }
     if (this.drW > 0.02) { const sd = k === 'bow' ? 'r' : 'l', q = DRINK[sd], g = Math.sin(Math.PI * clamp01((this.drT - 0.2) / 0.65)) * this.drW; h3[0] = -26 * g; spine(an, O, null, null, h3, 1); h3[0] = -8 * g; spine(an, O, null, h3, null, 1); an.fk(O); hand(an, O, sd, at(sd === 'r' ? q.HR : q.HL, this.drT, h6), this.drW); }
     if (k === 'bow' && this.wm) { const on = K && X(K, pl.x, 2, 0) > 0.015; this.nk = damp(this.nk || 0, on ? 1 : 0, on ? 22 : 14, dt); if (this.nk > 0.02) { an.fk(O); nockHand(an, O, 0.1 + this.draw * 0.46, this.nk); } } // the fingers go to the string and draw it
     if (this.lamp && !clip && !(K && K.HL) && !s.down) { for (let i = 0; i < 6; i++) h6[i] = LANTERN[i] + L.dL[i] * c; h6[4] -= 8 * Math.sin(t * 1.7) + 10 * an.mw * Math.sin(an.ph * TAU * 2); hand(an, O, 'l', h6, (pl ? 0.8 : 1) * (1 - this.drW), false, 'aim'); }

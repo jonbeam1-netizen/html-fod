@@ -31,6 +31,7 @@ export function chestSpoils(save, d, kind, lvl) {
 export function stockFor(npc, save, il) {
   if (npc === 'brannoc') return [...Array(3)].map(() => rollFor(save, il, { slot: 'weapon', rar: R() < 0.25 ? 2 : 1 })).concat(['helm', 'chest', 'gloves', 'boots', 'offhand'].map((slot) => rollFor(save, il, { slot, rar: R() < 0.55 ? 1 : R() < 0.5 ? 0 : 2 })));
   if (npc === 'ysolde') return ['ring', 'amulet', 'offhand'].map((slot) => rollFor(save, il, { slot, rar: R() < 0.7 ? 1 : 2 }));
+  if (npc === 'trader') return [...Array(6)].map((_, i) => rollFor(save, il, { luck: 60, rar: R() < 0.06 ? 3 : i < 4 ? 2 : 1 }));
   if (npc === 'silas') return [...Array(4)].map(() => rollFor(save, il + 1, { rar: R() < 0.45 ? 2 : 1 })); return [];
 }
 const KINDS = [

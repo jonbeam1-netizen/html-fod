@@ -1,5 +1,6 @@
 // Items: weapon families, armour, bonuses, legendaries, and how they are rolled. No DOM, no three.js.
 import { makeRng, clamp, short } from '../core/util.js';
+import { wordOf } from '../view/gear/forms-worn.js'; // the word for a piece fits how it looks (that file imports nothing)
 export const RARITY = [{ name: 'Common', color: '#d8d4cc' }, { name: 'Magic', color: '#6fa8ff' }, { name: 'Rare', color: '#ffd94a' }, { name: 'Legendary', color: '#ff8c2e' }];
 export const SLOTS = ['weapon', 'offhand', 'helm', 'chest', 'gloves', 'boots', 'ring', 'amulet'];
 export const SLOT_NAMES = { weapon: 'Weapon', offhand: 'Off hand', helm: 'Helm', chest: 'Armor', gloves: 'Gloves', boots: 'Boots', ring: 'Ring', amulet: 'Amulet' };
@@ -58,6 +59,9 @@ export const LEGENDARIES = {
   redtithe: { name: 'Red Tithe', slot: 'weapon', fam: 'greataxe', rule: 'The more hurt you are, the harder you hit (up to double).' },
   oathkeeper: { name: 'Oathkeeper', slot: 'weapon', fam: 'greatsword', rule: 'Every third swing sends a blade of light flying.' },
   longnight: { name: 'Long Night', slot: 'weapon', fam: 'spear', rule: 'Each thrust reaches twice as far when you stand still.' },
+  headsman: { name: 'The Headsman', slot: 'weapon', fam: 'axe', rule: 'Plain swings finish off monsters below a fifth of their life. Not bosses.' },
+  thunderhead: { name: 'Thunderhead', slot: 'weapon', fam: 'mace', rule: 'Every fourth swing that lands sends lightning through up to four monsters.' },
+  bookofdebts: { name: 'Book of Debts', slot: 'offhand', fam: 'tome', rule: 'Every fourth move costs no mana.' },
   mournwall: { name: 'Mournwall', slot: 'offhand', fam: 'shield', rule: 'Every 8 seconds, one blow does nothing to you.' },
   lampofnames: { name: 'Lamp of Names', slot: 'offhand', fam: 'lantern', rule: 'Three small flames circle you and burn what they touch.' },
   crownofash: { name: 'Crown of Ash', slot: 'helm', rule: 'Your signature move is ready 35% sooner.' },
@@ -88,7 +92,7 @@ export function rollItem(opt = {}) {
   const it = { uid: newUid(), slot, fam, rar, il, leg, up: 0, aff: [], q: Math.round(r.range(90, 112)), isNew: true };
   const pool = Object.keys(AFFIXES).filter((k) => AFFIXES[k].on.includes(slot)); r.shuffle(pool);
   const n = [0, r.int(1, 2), r.int(3, 4), 4][rar]; for (let i = 0; i < n; i++) it.aff.push(rollAffix(r, pool[i], il));
-  const base = slot === 'weapon' ? FAMILIES[fam].name : slot === 'offhand' ? OFFHANDS[fam].name : ARMOR_NAMES[slot][Math.min(2, Math.floor(tierOf(il) / 2.4))];
+  const base = slot === 'weapon' ? FAMILIES[fam].name : slot === 'offhand' ? OFFHANDS[fam].name : wordOf(it) || ARMOR_NAMES[slot][Math.min(2, Math.floor(tierOf(il) / 2.4))];
   const deep = descentOf(il); it.name = L ? legName(leg, il) : rar === 2 ? r.pick(R1) + ' ' + r.pick(R2[slot]) : (rar === 1 ? AFFIXES[it.aff[0].k].pre : deep ? DEEP[(deep - 1) % DEEP.length] : TIERS[tierOf(il)]) + ' ' + base; it.base = base;
   return it;
 }

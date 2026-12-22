@@ -5,7 +5,7 @@ import { makePlan } from '../world/plan.js';
 import { floorInfo } from '../data/levels.js';
 import { omensOf } from '../data/omens.js';
 const STEP = 1 / 30, FORGET = 600;   // an empty floor is filled again after ten minutes
-export const parseArea = (id) => { const m = /^L(\d{1,4})F([1-3])$/.exec(id); return m ? floorInfo(+m[1], +m[2]) : null; };
+export const parseArea = (id) => { const m = /^L(\d{1,3})F([1-3])$/.exec(id); return m ? floorInfo(+m[1], +m[2]) : null; };
 /** Plans are the same on every PC for the same seed; the last few are kept. */
 const plans = new Map();
 export function planOf(info, seed) { const k = info.id + '|' + seed; let p = plans.get(k); if (!p) { p = makePlan(info, seed); plans.set(k, p); if (plans.size > 4) plans.delete(plans.keys().next().value); } return p; }
@@ -42,6 +42,6 @@ export class Host {
   pose(pid, p, safe) { const s = this.simOf(pid); if (s) s.setPlayer(pid, { x: p.x, z: p.z, down: !!p.dn, hidden: !!p.hd, dodge: !!(p.dg || p.air), safe: !!safe }); }
   /** Everything a player may ask of the monsters. m.t says what. */
   ask(pid, m) {
-    const s = this.simOf(pid); if (!s) return; if (m.t === 'hit') { s.applyHit(pid, m); this.flush(this.where.get(pid)); } else if (m.t === 'ally') s.addAlly(pid, m.m); else if (m.t === 'rally') s.rally(pid, m.x, m.z); else if (m.t === 'brk') { if (m.id != null) s.breakProp(m.id); else s.breakCrack(m.cx, m.cy); this.flush(this.where.get(pid)); } else if (m.t === 'plate') s.stepPlate(m.id); else if (m.t === 'foe') s.addFoe(pid, m); else if (m.t === 'seal') s.breakSeal(m.id); else if (m.t === 'mim') s.openMimic(m.id); else if (m.t === 'wake' && s.boss?.awake && ![...s.players.values()].some((p) => p.pid !== pid && !p.down && !p.safe)) s.resetBoss(true);
+    const s = this.simOf(pid); if (!s) return; if (m.t === 'hit') { s.applyHit(pid, m); this.flush(this.where.get(pid)); } else if (m.t === 'ally') s.addAlly(pid, m.m); else if (m.t === 'rally') s.rally(pid, m.x, m.z); else if (m.t === 'brk') { if (m.id != null) s.breakProp(m.id, pid); else s.breakCrack(m.cx, m.cy); this.flush(this.where.get(pid)); } else if (m.t === 'plate') s.stepPlate(m.id); else if (m.t === 'foe') s.addFoe(pid, m); else if (m.t === 'seal') s.breakSeal(m.id); else if (m.t === 'mim') s.openMimic(m.id); else if (m.t === 'wake' && s.boss?.awake && ![...s.players.values()].some((p) => p.pid !== pid && !p.down && !p.safe)) s.resetBoss(true);
   }
 }

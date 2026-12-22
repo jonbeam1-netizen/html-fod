@@ -7,11 +7,13 @@ import { loadStash, saveStash, STASH_MAX } from '../save/save.js';
 import { rollFor, stockFor, makeBounty } from './loot.js';
 
 export function townActs(game) {
-  const S = () => game.save, bagIx = (uid) => S().bag.findIndex((i) => i.uid === uid), room = () => S().bag.length < (S().bagMax || 40), inTown = () => game.area?.kind === 'town';
+  const S = () => game.save, bagIx = (uid) => S().bag.findIndex((i) => i.uid === uid), room = () => S().bag.length < (S().bagMax || 40), inTown = () => game.area?.kind === 'town', trade = () => inTown() || !!game.plan?.npcs?.length;
   const pay = (n) => { if (S().gold < n) return false; S().gold -= n; return true; }, changed = (gear) => { if (gear) game.gearChanged(); game.dirty(); game.emit('save'); };
-  let stock = {}, stashList = null;
+  let stock = {}, stashList = null, found = null;
   const wareLevel = () => Math.max(1, Math.min(S().level + 1, depthOf(S().deep.level, S().deep.floor) + 1));
-  const shop = (npc) => (stock[npc] ||= stockFor(npc, S(), wareLevel()).map((item) => ({ item, price: buyPrice(item), sold: false })));
+  // Silas down in the dungeon: his wares belong to that floor and are better than anything in town
+  const trader = () => { const k = game.areaKey; if (found?.k !== k) found = { k, l: stockFor('trader', S(), (game.area?.mlvl || 1) + 1).map((item) => ({ item, price: buyPrice(item), sold: false })) }; return found.l; };
+  const shop = (npc) => (npc === 'trader' ? trader() : stock[npc] ||= stockFor(npc, S(), wareLevel()).map((item) => ({ item, price: buyPrice(item), sold: false })));
   const stash = () => (stashList ||= loadStash());
   const A = {
     equip(uid) {
@@ -23,7 +25,7 @@ export function townActs(game) {
     },
     unequip(slot) { const s = S(), it = s.gear[slot]; if (!it) return 'Nothing there'; if (!room()) return 'Your bag is full'; s.gear[slot] = null; s.bag.push(it); changed(true); return true; },
     drop(uid) { const s = S(), i = bagIx(uid); if (i < 0) return 'That is not in your bag'; const it = s.bag[i]; game.dropItem(it); s.bag.splice(i, 1); changed(); return true; },
-    sell(uid) { if (!inTown()) return 'Only in town'; const s = S(), i = bagIx(uid); if (i < 0) return 'That is not in your bag'; const [it] = s.bag.splice(i, 1), v = itemValue(it); s.gold += v; (s.buyback ||= []).unshift({ item: it, price: v }); s.buyback.length = Math.min(12, s.buyback.length); changed(); return true; },
+    sell(uid) { if (!trade()) return 'Only in town'; const s = S(), i = bagIx(uid); if (i < 0) return 'That is not in your bag'; const [it] = s.bag.splice(i, 1), v = itemValue(it); s.gold += v; (s.buyback ||= []).unshift({ item: it, price: v }); s.buyback.length = Math.min(12, s.buyback.length); changed(); return true; },
     sellAll(max) { const l = S().bag.filter((i) => i.rar <= max); if (!l.length) return 'Nothing to sell'; let r = true; for (const i of l) { r = A.sell(i.uid); if (r !== true) return r; } return r; },
     buyBack(i) { const e = (S().buyback || [])[i]; if (!e) return 'That is gone'; if (!room()) return 'Your bag is full'; if (!pay(e.price)) return 'Not enough gold'; S().buyback.splice(i, 1); S().bag.push(e.item); changed(); return true; },
     buy(npc, i) { const e = shop(npc)[i]; if (!e || e.sold) return 'That is sold'; if (!room()) return 'Your bag is full'; if (!pay(e.price)) return 'Not enough gold'; e.sold = true; S().bag.push(e.item); changed(); return true; },
@@ -40,7 +42,7 @@ export function townActs(game) {
     },
     buyPotion() { const s = S(), max = s.potMax || 5; if (s.potions >= max) return 'Your belt is full'; if (!pay(game.potionPrice())) return 'Not enough gold'; s.potions++; changed(); return true; },
     // the stash is saved first, then the hero: if the power goes in between, the thing exists twice for a moment rather than not at all
-    stashPut(uid) { const s = S(), i = bagIx(uid); if (i < 0) return 'That is not in your bag'; stashList = loadStash(); if (stashList.length >= STASH_MAX) return 'The stash is full'; const it = s.bag[i], r = saveStash([...stashList, it]); if (!r.ok) return r.error; stashList = [...stashList, it]; s.bag.splice(i, 1); game.saveNow(); game.emit('save'); return true; },
+    stashPut(uid) { const s = S(), i = bagIx(uid); if (i < 0) return 'That is not in your bag'; stashList = loadStash(); if (stashList.length >= STASH_MAX) return 'The stash is full'; const it = s.bag[i], r = saveStash([...stashList, it]); if (!r.ok) return r.error; stashList = [...stashList, it]; s.bag.splice(i, 1); const w = game.saveNow(); if (w && !w.ok) { s.bag.splice(i, 0, it); stashList = stashList.filter((x) => x !== it); saveStash(stashList); return w.error; } game.emit('save'); return true; },
     stashTake(uid) { const s = S(); stashList = loadStash(); const it = stashList.find((x) => x.uid === uid); if (!it) return 'That is not in the stash'; if (!room()) return 'Your bag is full'; s.bag.push(it); const w = game.saveNow(); if (w && !w.ok) { s.bag.splice(s.bag.indexOf(it), 1); return w.error; } const l = stashList.filter((x) => x.uid !== uid), r = saveStash(l); if (!r.ok) { s.bag.splice(s.bag.indexOf(it), 1); game.saveNow(); return r.error; } stashList = l; game.emit('save'); return true; },
     bounty(i) { const b = game.bounties()[i]; if (!b) return 'That is gone'; if (S().bounties.filter((x) => x.taken).length >= 3) return 'Three at a time'; b.taken = true; changed(); return true; },
     bountyClaim(i) { const s = S(), b = s.bounties[i]; if (!b || !b.taken || b.have < b.need) return 'Not done yet'; s.gold += b.reward; game.emit('gold', b.reward); s.bounties.splice(i, 1, makeBounty(wareLevel(), s.bounties.map((x) => x.kind))); game.gainXp(b.reward * 0.6); changed(); return true; },

@@ -24,7 +24,7 @@ async function start() {
   // controller, while no window is open (menus: js/ui/padnav.js)
   const PAD = { 0: 'attack', 7: 'block', 2: 'dash', 1: 'jump', 3: 'rmb', 5: 'q', 6: 'r', 11: 'f', 4: 'potion', 12: 'interact', 13: 'portal' }, was = {}; let rest = false;
   function pad() {
-    if (ui.mode !== 'pad') return; let p = null; for (const q of navigator.getGamepads?.() || []) if (q && q.connected && (!p || q.timestamp > p.timestamp)) p = q; if (!p) return; const dz = (x, y) => { const l = Math.hypot(x, y), d = 0.2; return l < d ? [0, 0] : [x / l * Math.min(1, (l - d) / 0.72), y / l * Math.min(1, (l - d) / 0.72)]; };
+    if (ui.mode !== 'pad') return; let p = null; for (const q of navigator.getGamepads?.() || []) if (q && q.connected && (!p || q.timestamp > p.timestamp)) p = q; if (!p) { if (held.size || inp.moveX || inp.moveY) { letGo(); for (const i in PAD) was[i] = false; inp.moveX = inp.moveY = 0; inp.aimOn = false; } return; } const dz = (x, y) => { const l = Math.hypot(x, y), d = 0.2; return l < d ? [0, 0] : [x / l * Math.min(1, (l - d) / 0.72), y / l * Math.min(1, (l - d) / 0.72)]; };
     if (ui.isOpen) { inp.moveX = inp.moveY = 0; rest = true; return; } const [x, y] = dz(p.axes[0] || 0, p.axes[1] || 0), [ax, ay] = dz(p.axes[2] || 0, p.axes[3] || 0); inp.moveX = x; inp.moveY = y; inp.aimOn = Math.hypot(ax, ay) > 0.15; if (inp.aimOn) { inp.aimX = ax; inp.aimY = ay; inp.aimD = 4 + Math.hypot(ax, ay) * 6; }
     if (rest) { rest = p.buttons.some((b) => b.pressed); for (const i in PAD) was[i] = !!p.buttons[i]?.pressed; return; } for (const i in PAD) { const now = !!p.buttons[i]?.pressed; if (now && !was[i]) press(PAD[i]); else if (!now && was[i]) release(PAD[i]); was[i] = now; }
   }

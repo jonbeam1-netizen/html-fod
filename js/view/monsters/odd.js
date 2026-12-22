@@ -10,7 +10,7 @@ const eyes = (b, c, x, y, z, s) => { for (const k of [-x, x]) b.add('head', box(
 const clearLegs = (P) => { P.want.lR.fill(0); P.want.kR.fill(0); P.want.lL.fill(0); P.want.kL.fill(0); };
 
 export const imp = {
-  h: 1.1, eye: '#fff0a0', trim: '#ff6a1c', death: 'bones', spawn: 'dig', stride: 1.5, rate: 60, rim: '#c88a6a', legs: [0.24, 0.26, 0.13, 0.05, ['lR', 'kR', 'lL', 'kL']],
+  h: 1.1, shine: 0.45, fill: 0.42, eye: '#ff8a1e', trim: '#ff6a1c', death: 'bones', spawn: 'dig', stride: 1.5, rate: 60, rim: '#c88a6a', legs: [0.24, 0.26, 0.13, 0.05, ['lR', 'kR', 'lL', 'kL']],
   skel: [['hips', null, [0, 0.5, 0], 'pelvis'], ['chest', 'hips', [0, 0.05, 0], 'belly with glowing cracks, chest'], ['head', 'chest', [0, 0.3, 0.08], 'big coal head, burning crown, ears'], ...LIMBS([0.17, 0.24, 0.02], 0.24, [0.1, 0.24]), ['tail', 'hips', [0, 0.02, -0.1], 'thin tail'], ['cin', 'eR', [0, -0.36, 0.02], 'burning coal it throws, hidden by scale']],
   build(b, c) {
     const F = '#5b4a48', D = '#3c3234', E = '#ff7a24';
@@ -35,7 +35,7 @@ export const imp = {
 };
 
 export const husk = {
-  h: 1.5, eye: '#e4ff5a', trim: '#b9d13c', death: 'bones', spawn: 'dig', stride: 2.0, legs: [0.34, 0.38, 0.15, 0.07, ['lR', 'kR', 'lL', 'kL']],
+  h: 1.5, shine: 0.42, fill: 0.36, eye: '#e4ff5a', trim: '#b9d13c', death: 'bones', spawn: 'dig', stride: 2.0, legs: [0.34, 0.38, 0.15, 0.07, ['lR', 'kR', 'lL', 'kL']],
   skel: [['hips', null, [0, 0.72, 0], 'pelvis'], ['chest', 'hips', [0, 0.1, 0], 'thin ribs'], ['head', 'chest', [0, 0.42, 0.04], 'jaw and what is left of the face'], ...LIMBS([0.2, 0.36, 0.02], 0.32, [0.12, 0.34]), ['sac', 'chest', [0, 0.3, -0.12], 'the big spore sac on its back; swells (scale) before it bursts'], ['sac2', 'chest', [0.05, 0.46, 0.06], 'sac cluster where the face was; swells too']],
   build(b, c) {
     const F = '#8a6f50', D = '#5f4a36';
@@ -80,7 +80,7 @@ export const wisp = {
 };
 
 export const shade = {
-  h: 1.8, eye: '#f0e4ff', trim: '#8a78d8', death: 'spirit', spawn: 'form', stride: 3, rim: '#8f86ff', rimP: 0.9,
+  h: 1.8, eye: '#d2b4ff', trim: '#8a78d8', death: 'spirit', spawn: 'form', stride: 3, rim: '#8f86ff', rimP: 0.9,
   skel: [['hips', null, [0, 0.95, 0], 'nothing, floats the body'], ['chest', 'hips', [0, 0.1, 0], 'shoulders and torn cloak'], ['head', 'chest', [0, 0.46, 0.1], 'hood, cracked pale mask'], ...LIMBS([0.24, 0.36, 0], 0.4, null), ['t1', 'hips', [0, 0.05, 0], 'cloak, upper tail'], ['t2', 't1', [0, -0.42, -0.02], 'cloak, middle tail'], ['t3', 't2', [0, -0.3, -0.02], 'cloak, last rags, ends 0.15 above the floor']],
   build(b, c) {
     const F = '#4c4a86', D = '#343264';

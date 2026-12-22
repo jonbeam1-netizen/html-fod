@@ -60,7 +60,7 @@ export function createUI(game) {
   // ---- windows
   function frame() {
     const self = SELF.some(([k]) => k === win.id), nav = self ? SELF.map(([k, n]) => [k, n, badge(k)]) : win.tabs ? win.tabs(ui).map((t) => t) : null;
-    layer.innerHTML = `<div class="slab win w-${win.id}"><header>${self ? '' : `<h2>${win.icon ? `<i>${icon(win.icon)}</i>` : ''}${esc(win.title(ui))}</h2>`}${nav ? tabs(nav, self ? win.id : st.tab, self ? 'goto' : 'tab') : '<i></i>'}<span class="purse"></span><button class="x" data-a="close" aria-label="Close">${icon('close')}</button></header><div class="body"></div></div>`;
+    layer.innerHTML = `<div class="slab win w-${win.id}"><header>${self ? '' : `<h2>${win.face ? `<b class="face" style="background-image:url(assets/ui/face-${win.face}.webp)"></b>` : win.icon ? `<i>${icon(win.icon)}</i>` : ''}${esc(win.title(ui))}</h2>`}${nav ? tabs(nav, self ? win.id : st.tab, self ? 'goto' : 'tab') : '<i></i>'}<span class="purse"></span><button class="x" data-a="close" aria-label="Close">${icon('close')}</button></header><div class="body"></div></div>`;
     body = layer.querySelector('.body'); body._h = null; render();
   }
   function badge(k) { const s = game.save; if (!s) return 0; return k === 'hero' ? s.statPts || 0 : k === 'moves' ? s.skillPts || 0 : 0; }

@@ -21,7 +21,7 @@ const quickBuy = (id) => (ui, st, it) => { const i = wares(ui, id).findIndex((e)
 const wornBy = (ui, it) => Object.values(ui.game.save.gear).some((g) => g && g.uid === it.uid);
 
 const brannoc = {
-  title: () => 'Brannoc', icon: 'anvil', tabs: () => [['buy', 'Buy'], ['sell', 'Sell'], ['temper', 'Upgrade']], items: (ui) => wares(ui, 'brannoc').map((e) => e?.item),
+  face: 'brannoc', title: () => 'Brannoc', icon: 'anvil', tabs: () => [['buy', 'Buy'], ['sell', 'Sell'], ['temper', 'Upgrade']], items: (ui) => wares(ui, 'brannoc').map((e) => e?.item),
   html(ui, st) {
     const s = ui.game.save; if (st.tab === 'buy') return shelf(ui, wares(ui, 'brannoc'));
     if (st.tab === 'sell') { const sum = (r) => s.bag.filter((i) => i.rar <= r).reduce((a, i) => [a[0] + 1, a[1] + itemValue(i)], [0, 0]), c = sum(0), m = sum(1), r = sum(2), row = (l, x, v) => btn(`${l} <small>${x[0]}</small>${gold(x[1])}`, 'sellall', v, x[0] ? 'wide' : 'wide off');
@@ -35,7 +35,7 @@ const brannoc = {
   act: { buy: buyAct('brannoc'), sell(ui, v) { ui.unpin(); ui.do('sell', v) && ui.sound('coin'); }, sellall(ui, v) { const go = () => ui.do('sellAll', +v) && ui.sound('coin'), n = ui.game.save.bag.filter((i) => i.rar === 2 && +v >= 2).length; ui.unpin(); if (n) ui.ask(`Sell ${n} rare ${n === 1 ? 'thing' : 'things'} too?`, 'Sell all', go, { bad: 1 }); else go(); }, fast(ui, v, st) { st.fast = !st.fast; ui.unpin(); }, choose(ui, v, st) { st.sel = v; }, temper(ui, v) { ui.do('upgrade', v) && ui.sound('anvil'); } },
 };
 const ysolde = {
-  title: () => 'Ysolde', icon: 'potion', tabs: (ui) => [['brew', 'Potions'], ...(wares(ui, 'ysolde').length ? [['buy', 'Buy']] : [])], items: (ui) => wares(ui, 'ysolde').map((e) => e?.item),
+  face: 'ysolde', title: () => 'Ysolde', icon: 'potion', tabs: (ui) => [['brew', 'Potions'], ...(wares(ui, 'ysolde').length ? [['buy', 'Buy']] : [])], items: (ui) => wares(ui, 'ysolde').map((e) => e?.item),
   html(ui, st) { if (st.tab === 'buy') return shelf(ui, wares(ui, 'ysolde')); const s = ui.game.save, rt = ui.game.rt || {}, have = rt.potions ?? s.potions, max = rt.potMax ?? 5, p = ui.game.potionPrice?.() ?? 0, rp = ui.game.respecPrice?.() ?? 0, full = have >= max;
     return `<div class="pair"><section class="offer">${icon('potion')}<h2>Potion</h2><p>Heals you during a fight.</p><i class="flasks">${Array.from({ length: max }, (_, i) => `<b class="${i < have ? 'on' : ''}">${icon('potion')}</b>`).join('')}</i>${full ? '<p class="full">You cannot carry more</p>' : btn(`Buy ${gold(p)}`, 'potion', '', can(ui, p) ? 'off' : 'go')}</section><section class="offer">${icon('book')}<h2>Reset points</h2><p>Take back every point you put into stats, moves, elements and body, and spend them again.</p>${btn(`Reset ${gold(rp)}`, 'respec', '', can(ui, rp) ? 'off' : '')}</section></div>`; },
   foot: buyFoot('ysolde'), quick: quickBuy('ysolde'),
@@ -43,7 +43,7 @@ const ysolde = {
 };
 const backList = (ui) => (ui.game.buyBackList?.() || ui.game.save.buyback || []).map((e) => (e.item ? e : { item: e, price: itemValue(e) }));
 const silas = {
-  title: () => 'Silas', icon: 'gold', tabs: () => [['buy', 'Buy'], ['gamble', 'Mystery'], ['back', 'Buy back']], items: (ui, st) => (st.tab === 'back' ? backList(ui) : wares(ui, 'silas')).map((e) => e?.item),
+  face: 'silas', title: () => 'Silas', icon: 'gold', tabs: () => [['buy', 'Buy'], ['gamble', 'Mystery'], ['back', 'Buy back']], items: (ui, st) => (st.tab === 'back' ? backList(ui) : wares(ui, 'silas')).map((e) => e?.item),
   html(ui, st) { if (st.tab === 'buy') return shelf(ui, wares(ui, 'silas')); if (st.tab === 'back') { const l = backList(ui); return l.length ? shelf(ui, l) : '<p class="none">You have not sold anything lately.</p>'; }
     const won = st.won && ui.find(st.won); return `<div class="mystery"><p class="lead">You see what it is after you pay.</p><div class="mgrid">${SLOTS.map((s) => { const p = ui.game.gamblePrice?.(s); return `<button class="ware mys ${p != null && can(ui, p) ? 'off' : ''}" data-a="gamble" data-v="${s}" data-k="gamble:${s}" ${p != null && can(ui, p) ? 'aria-disabled="true"' : ''}><span class="slot">${icon({ weapon: 'sword', offhand: 'shield' }[s] || s)}<i class="q">?</i></span><span class="wn"><b>${SLOT_NAMES[s]}</b>${p != null ? gold(p, can(ui, p)) : ''}</span></button>`; }).join('')}</div><div class="gotrow">${won ? `<button class="won r${won.rar}" data-tip="${esc(won.uid)}" data-a="item" data-v="${esc(won.uid)}"><span class="slot r${won.rar}">${pic(won)}</span><small>You got</small><b style="color:${rarColor(won.rar)}">${esc(won.name)}</b></button>` : ''}</div></div>`; },
   foot(ui, st, it) { if (st.tab === 'back') { const l = backList(ui), i = l.findIndex((e) => e.item.uid === it.uid); return i < 0 ? '' : btn(`Buy back ${gold(l[i].price)}`, 'back', i, can(ui, l[i].price) ? 'off' : 'go'); } return st.tab === 'gamble' ? btn('Wear', 'equip', it.uid, 'go') : buyFoot('silas')(ui, st, it); },
@@ -51,7 +51,7 @@ const silas = {
   act: { buy: buyAct('silas'), back(ui, v) { ui.unpin(); ui.do('buyBack', +v) && ui.sound('coin'); }, equip(ui, v) { ui.unpin(); ui.do('equip', v); }, gamble(ui, v, st) { ui.unpin(); const had = new Set(ui.game.save.bag.map((i) => i.uid)); if (ui.do('gamble', v)) { const n = ui.game.save.bag.find((i) => !had.has(i.uid)); st.won = n?.uid; ui.sound(n?.rar >= 2 ? 'wow' : 'coin'); } } },
 };
 const warden = {
-  title: () => 'The Warden', icon: 'scroll', html(ui) { const l = ui.game.bounties?.() || []; if (!l.length) return '<p class="none">No bounties right now.</p>';
+  face: 'warden', title: () => 'The Warden', icon: 'scroll', html(ui) { const l = ui.game.bounties?.() || []; if (!l.length) return '<p class="none">No bounties right now.</p>';
     return `<div class="notices">${l.map((b, i) => { const p = Math.min(1, b.have / Math.max(1, b.need)); return `<article class="notice ${b.done ? 'done' : ''} ${b.taken ? '' : 'fresh'}">${icon('nailhead')}<h3>${esc(b.text)}</h3>${rule()}<div class="prog"><i style="transform:translateX(${((p - 1) * 100).toFixed(1)}%)"></i><span>${num(b.have)} of ${num(b.need)}</span></div><div class="rew"><small>Reward</small>${typeof b.reward === 'number' ? gold(b.reward) : `<b>${esc(b.reward)}</b>`}</div>${b.done && b.taken ? btn('Claim', 'claim', i, 'go') : b.taken ? '<p class="full">Accepted</p>' : btn('Accept', 'take', i, '')}</article>`; }).join('')}</div>`; },
   act: { take(ui, v) { ui.do('bounty', +v); }, claim(ui, v) { ui.do('bountyClaim', +v) && ui.sound('coin'); } },
 };
@@ -70,5 +70,12 @@ const travel = {
     return `<div class="cols travel"><section class="left scroll">${rows || '<p class="none">No waypoints yet. Every floor you reach adds one.</p>'}</section><section class="right">${town ? '' : btn('Mourncross', 'town', '', 'wide go', 'npc')}<h3>Friends</h3>${fr.length ? fr.map((p) => `<button class="frow" data-a="friend" data-v="${esc(p.pid)}" data-k="fr:${esc(p.pid)}" style="--c:${CLASSES[p.cls]?.color}"><i>${portrait(p.cls)}</i><span><b>${esc(p.name)}</b><small>${esc(p.areaName || '')}</small></span></button>`).join('') : '<p class="hint">Friends in your game show up here. Pick one to go to them.</p>'}</section></div>`; },
   act: { none() {}, go(ui, v) { const [a, b] = v.split(':').map(Number); if (ui.do('travel', a, b)) ui.shut(); }, town(ui) { if (ui.do('travelTown')) ui.shut(); }, friend(ui, v) { if (ui.do('travelFriend', v)) ui.shut(); } },
 };
-export const shopWins = { brannoc, ysolde, silas, warden, stash, travel };
+/** Silas met on the way: he sells what he found down here and buys what you carry. */
+const trader = {
+  face: 'silas', title: () => 'Silas', icon: 'gold', tabs: () => [['buy', 'Buy'], ['sell', 'Sell']], items: (ui) => wares(ui, 'trader').map((e) => e?.item),
+  html: (ui, st) => (st.tab === 'sell' ? brannoc.html(ui, st) : shelf(ui, wares(ui, 'trader'))), tap: (ui, st, it) => brannoc.tap(ui, st, it),
+  foot: (ui, st, it) => (st.tab === 'sell' ? brannoc.foot(ui, st, it) : buyFoot('trader')(ui, st, it)), quick: (ui, st, it) => (st.tab === 'sell' ? brannoc.quick(ui, st, it) : quickBuy('trader')(ui, st, it)),
+  act: { ...brannoc.act, buy: buyAct('trader') },
+};
+export const shopWins = { brannoc, ysolde, silas, trader, warden, stash, travel };
 export { RARITY };

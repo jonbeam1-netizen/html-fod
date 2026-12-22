@@ -7,7 +7,8 @@ import { makeRng } from '../core/util.js';
 import { THEMES } from '../data/levels.js';
 import { LightField } from './level/bake.js';
 import { ARCH, HUNG } from './level/bake.js';
-import { makeUniforms, levelMaterial, loadSurfaces, sinkShadow } from './level/stone.js';
+import { makeUniforms, levelMaterial, loadSurfaces, surfacesAgain, sinkShadow } from './level/stone.js';
+export { surfacesAgain };
 import { getPiece, linear, freshPieces, keepPieces } from './level/pieces.js';
 import { readClay } from './level/clay.js';
 import { skinOf, skinId } from './level/skins.js';
@@ -47,6 +48,8 @@ function dress(plan, skin, { G, faces, zones, trapped, secretCells }) {
     if (skin.foot && free(x, y) && r.chance(skin.feet)) { const l = [[0, -1], [-1, 0], [1, 0], [0, 1]].filter(([a, b]) => G(x + a, y + b) === 0); if (!l.length) continue; const [dx, dy] = r.pick(l), t = r.range(-0.6, 0.6); out.push({ kind: pick(skin.foot), v: r.int(0, 3), x: X + dx * 0.68 + (dx ? 0 : t), z: Z + dy * 0.68 + (dy ? 0 : t), a: Math.atan2(-dx, -dy) + r.range(-0.7, 0.7), s: r.range(0.6, 0.85) }); no.add(key(x, y)); } }
   return out;
 }
+/** A phone keeps no second copy of the stones once the graphics chip has them (a graphics reset builds the floor again: World.back). */
+function letGo() { this.array = null; }
 export function buildLevel(plan, { quality = 2 } = {}) {
   const t0 = performance.now(), th = plan.theme, skin = skinOf(plan), sid = skinId(plan), mood = { ...(MOOD[th] || MOOD.crypt), ...skin.mood }, U = makeUniforms(), group = new THREE.Group(), field = new LightField(plan), B = new Buckets(), look = lookOf(plan), c = linear(sid), torchC = new THREE.Color(mood.torch), trash = [], flames = [], spots = []; group.name = 'level ' + plan.id;
   U.uPool.value.set(...mood.pool); U.uFar.value = mood.out; U.uBake.value = mood.bake; U.uWet.value = quality > 0 ? mood.wet : 0; loadSurfaces(quality); keepPieces(sid); if (skin.flood) { U.uFlood.value = skin.flood[0]; U.uDeep.value.set(skin.flood[1]); U.uSheen.value.set(skin.flood[2]); }
@@ -98,7 +101,8 @@ export function buildLevel(plan, { quality = 2 } = {}) {
   }
 
   const mFloor = levelMaterial(U, { quality, flood: !!skin.flood }), mWall = levelMaterial(U, { cut: true, quality }), mArena = U.uEmblem.value ? levelMaterial(U, { quality, emblem: true }) : null; if (mArena) trash.push(mArena); const mSink = sinkShadow(U); trash.push(mFloor, mWall, mSink); const secret = new THREE.Group(); secret.visible = false; group.add(secret); let tris = 0;
-  for (const b of B.m.values()) { const g = b.build(); if (!g) continue; tris += b.n / 3; trash.push(g); const m = new THREE.Mesh(g, b.kind === 'floor' ? mFloor : b.kind === 'arena' ? mArena : mWall); m.castShadow = b.kind === 'wall'; if (m.castShadow && plan.kind !== 'town') m.customDepthMaterial = mSink; m.receiveShadow = true; m.matrixAutoUpdate = false; (b.group === 's' ? secret : group).add(m); }
+  for (const b of B.m.values()) { const g = b.build(); if (!g) continue; if (quality === 0) for (const k in g.attributes) g.attributes[k].onUpload(letGo); tris += b.n / 3; trash.push(g); const m = new THREE.Mesh(g, b.kind === 'floor' ? mFloor : b.kind === 'arena' ? mArena : mWall); m.castShadow = b.kind === 'wall'; if (m.castShadow && plan.kind !== 'town') m.customDepthMaterial = mSink; m.receiveShadow = true; m.matrixAutoUpdate = false; (b.group === 's' ? secret : group).add(m); }
+  B.m.clear();
   const liquid = buildLiquid(plan, U, quality); if (liquid) { group.add(liquid); trash.push(liquid.geometry, liquid.material); }
   const F = makeFlames(flames, U, mood.torch, mood); group.add(F.mesh); trash.push(F.mesh.geometry, F.mesh.material);
   const air = makeAir(th, U, quality); group.add(air); trash.push(air.geometry, air.material); if (holes.length) { const s = makeShafts(holes, U, mood.shaft, mood.dir); group.add(s); trash.push(s.geometry, s.material); }
@@ -114,7 +118,7 @@ export function buildLevel(plan, { quality = 2 } = {}) {
     /** The picture of what is seen and which walls are down (js/play/sight.js). */
     setSight(tex) { U.uSee.value = tex; U.uSeeK.value.set(1 / (w * CELL), 1 / (h * CELL)); },
     plate: (id, at) => things.plates.set(id, at),
-    breakProp: (id) => things.breakProp(id),
+    breakProp: (id) => things.breakProp(id), lightFuse: (id, s) => things.lightFuse(id, s),
     breakCrack(cx, cy) { const k = cracks.get(key(cx, cy)); if (!k) return false; cracks.delete(key(cx, cy)); k.m.visible = false; secret.visible = true; things.reveal(); things.burst(k.x, 1.2, k.z, 22, '#6a6a70', 2.4); things.burst(k.x, 0.6, k.z, 12, '#4a4a50', 1.6); return true; },
     openChest: (id, now) => things.openChest(id, now), sealChest: (id, st, now) => things.sealChest(id, st, now), useShrine: (id) => things.useShrine(id), setWaypoint(on) { things.wayOn = !!on; }, setExit(open) { things.gateOpen = !!open; },
     /** Is this spot inside a secret room that is still shut? (for the map and prompts) */

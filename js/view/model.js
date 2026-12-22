@@ -5,7 +5,7 @@
 import * as THREE from '../../lib/three.module.min.js';
 const DIR = new URL('../../assets/models/', import.meta.url), store = new Map();
 let QUALITY = 2, ENV = null;
-/** 0 = phone (cheap light, no surface relief), 1-2 = full. Set before the first spawn. */
+/** 0 = phone (cheap light, no surface relief, bodies with half the triangles), 1-2 = full. Set before preloadModels. */
 export function setModelQuality(q) { QUALITY = q; }
 export const hasModel = (name) => store.has(name) && store.get(name).geometry != null;
 
@@ -17,7 +17,8 @@ async function load(name) {
   for (let i = 0; i < n * 3; i++) p[i] = lo[i % 3] + q[i] / 65535 * (hi[i % 3] - lo[i % 3]);
   g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.BufferAttribute(at('normal', Int8Array), 3, true)); g.setAttribute('tangent', new THREE.BufferAttribute(at('tangent', Int8Array), 4, true)); g.setAttribute('uv', new THREE.BufferAttribute(at('uv', Uint16Array), 2, true));
   if (L.skinIndex) { g.setAttribute('skinIndex', new THREE.BufferAttribute(at('skinIndex', Uint8Array), 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(at('skinWeight', Uint8Array), 4, true)); }
-  const wide = n > 65535; g.setIndex(new THREE.BufferAttribute(at('index', wide ? Uint32Array : Uint16Array), 1)); g.computeBoundingSphere();
+  const lite = QUALITY === 0 && L.lite; if (lite) for (const k in js.parts) js.parts[k].i = js.parts[k].l; // phones: half the triangles over the same points (tools/lite.py)
+  const wide = n > 65535; g.setIndex(new THREE.BufferAttribute(at(lite ? 'lite' : 'index', wide ? Uint32Array : Uint16Array), 1)); g.computeBoundingSphere();
   if (js.parts) { const id = new Uint8Array(n); Object.values(js.parts).forEach((q, i) => id.fill(i, q.v[0], q.v[0] + q.v[1])); g.setAttribute('aPart', new THREE.BufferAttribute(id, 1)); }
   const [col, orm, nrm] = await Promise.all([pic(u('_col.webp'), true), pic(u('_orm.webp')), QUALITY > 0 ? pic(u('_nrm.webp')) : null]);
   // bones: [name, parent, place, turn (rest, from the parent), place, turn (sculpting pose, whole body)]
@@ -39,8 +40,8 @@ export function setModelLight(renderer) {
   lamp(0, 2.9, -1, 4, 3, 1.5, 1.8, 2.4); lamp(-4.6, 1, 1.5, 1.6, 2.4, 5, 2.6, 1.1); lamp(4.6, 0.8, 2.5, 1.2, 2, 3.4, 1.7, 0.7); lamp(0.5, 1.6, -4.7, 4, 1.4, 0.9, 1.3, 2.2); lamp(0, -2.8, 0, 8, 8, 0.05, 0.04, 0.035);
   const pm = new THREE.PMREMGenerator(renderer); ENV = pm.fromScene(s, 0.03).texture; pm.dispose(); return ENV;
 }
-const SLOTS = 12, FRAG_HEAD = `#include <common>
-uniform vec4 uPart[12],uPartG[12]; varying float vPart;
+const SLOTS = 28, FRAG_HEAD = `#include <common>
+uniform vec4 uPart[${SLOTS}],uPartG[${SLOTS}]; varying float vPart;
 uniform float uFlash,uRimP,uDis,uGlow,uClothOn,uFill; uniform vec3 uFlashCol,uRim,uTint,uCloth,uGlowCol; varying vec3 vOP;
 float h31(vec3 p){p=fract(p*.3183+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
 float vn(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(mix(h31(i),h31(i+vec3(1,0,0)),f.x),mix(h31(i+vec3(0,1,0)),h31(i+vec3(1,1,0)),f.x),f.y),mix(mix(h31(i+vec3(0,0,1)),h31(i+vec3(1,0,1)),f.x),mix(h31(i+vec3(0,1,1)),h31(i+vec3(1,1,1)),f.x),f.y),f.z);}`;
@@ -67,20 +68,23 @@ totalEmissiveRadiance=mix(totalEmissiveRadiance,uFlashCol,uFlash);`); };
 }
 
 // ---------- copies ----------
+/** Pieces that come in two (docs/ART.md, list of pieces): the plural name means both sides. */
+const PAIRS = { shoulders: 'shoulder', arms: 'arm', gloves: 'glove', knees: 'knee', boots: 'boot', feet: 'foot', hands: 'hand' };
 /** A living copy: { root, mesh, mat, u, bones (name -> Bone), rest (name -> [x,y,z]), restQ (name -> [x,y,z,w]), meta, dispose }. opts: see modelMaterial. */
 export function spawnModel(name, opts = {}) {
   const d = getModel(name), root = new THREE.Group(), mat = modelMaterial(d.textures, opts), mesh = new THREE.SkinnedMesh(d.geometry, mat), bones = {}, rest = {}, restQ = {};
   const list = d.bones.map((b) => { const o = new THREE.Bone(); o.name = b.name; o.position.set(...b.t); o.quaternion.set(...b.q); bones[b.name] = o; rest[b.name] = b.t; restQ[b.name] = b.q; return o; }); d.bones.forEach((b, i) => (b.parent ? bones[b.parent] : mesh).add(list[i]));
   mesh.bind(new THREE.Skeleton(list, d.bones.map((b) => b.inv.clone())), new THREE.Matrix4()); mesh.castShadow = mesh.receiveShadow = true; mesh.frustumCulled = false; root.add(mesh);
-  const u = mat.userData.u, P = d.meta.parts || {}, names = Object.keys(P), show = {}, slot = (n) => { const i = names.indexOf(n); if (i < 0) return -1; return i; };
-  /** Take pieces off or put them back: setParts({ helm: false, shoulders: false }). true / false / null (null = by itself). What lies under a piece (head, hair, torso) shows by itself once the piece is off; say head: true or hair: false to decide it yourself. */
+  const u = mat.userData.u, P = d.meta.parts || {}, names = Object.keys(P), show = {}, slot = (n) => names.indexOf(n), both = (n) => { return names.includes(n) ? [n] : PAIRS[n] ? [PAIRS[n] + '_l', PAIRS[n] + '_r'].filter((s) => names.includes(s)) : []; };
+  for (const n in PAIRS) if (!P[n] && both(n).length) Object.defineProperty(P, n, { value: P[both(n)[0]], enumerable: false }); // 'shoulders' still answers for the pair
+  /** Take pieces off or put them back: setParts({ helm: false, shoulder_l: false }); 'shoulders' = both. true / false / null (null = by itself). What lies under a piece (head, hair, torso) shows by itself once the piece is off; say head: true or hair: false to decide it yourself. */
   function setParts(o = {}) {
-    if (names.length < 2) return api; for (const n in o) if (P[n]) show[n] = o[n]; const on = names.map((n) => show[n] ?? (P[n].under ? show[P[n].under] === false || !P[P[n].under] : true)), key = on.map(Number).join('');
+    if (names.length < 2) return api; for (const n in o) for (const s of both(n)) show[s] = o[n]; const on = names.map((n) => show[n] ?? (P[n].under ? show[P[n].under] === false || !P[P[n].under] : true)), key = on.map(Number).join('');
     let g = d.dress.get(key); if (!g) { g = new THREE.BufferGeometry(); for (const a in d.geometry.attributes) g.setAttribute(a, d.geometry.attributes[a]); const all = d.geometry.index.array, l = names.filter((n, i) => on[i]).map((n) => all.subarray(P[n].i[0], P[n].i[0] + P[n].i[1])), ix = new all.constructor(l.reduce((s, a) => s + a.length, 0)); let k = 0; for (const a of l) { ix.set(a, k); k += a.length; } g.setIndex(new THREE.BufferAttribute(ix, 1)); g.boundingSphere = d.geometry.boundingSphere; d.dress.set(key, g); }
     mesh.geometry = g; return api;
   }
   /** Colour or light one piece: tintPart('chest', { color: '#b04020', amount: 0.6, glow: '#ff6020', power: 0.4 }). amount 0 and power 0 = as painted. */
-  function tintPart(name, { color = '#ffffff', amount = color === '#ffffff' ? 0 : 0.6, glow = '#000000', power = glow === '#000000' ? 0 : 0.4 } = {}) { const i = slot(name); if (i < 0) return api; const c = new THREE.Color(color), e = new THREE.Color(glow); u.uPart.value[i].set(c.r, c.g, c.b, amount); u.uPartG.value[i].set(e.r, e.g, e.b, power); return api; }
+  function tintPart(name, { color = '#ffffff', amount = color === '#ffffff' ? 0 : 0.6, glow = '#000000', power = glow === '#000000' ? 0 : 0.4 } = {}) { const c = new THREE.Color(color), e = new THREE.Color(glow); for (const s of both(name)) { const i = slot(s); u.uPart.value[i].set(c.r, c.g, c.b, amount); u.uPartG.value[i].set(e.r, e.g, e.b, power); } return api; }
   const api = { root, mesh, mat, u, bones, rest, restQ, meta: d.meta, parts: P, setParts, tintPart, dispose() { root.removeFromParent(); mesh.skeleton.dispose(); mat.dispose(); } };
   return setParts();
 }

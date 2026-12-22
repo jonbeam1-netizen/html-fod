@@ -19,10 +19,13 @@ class Layer {
   constructor(rig) { this.rig = rig; this.cur = {}; this.want = {}; this.list = []; const own = rig.sk.list.filter((b) => !LIB.idx[b.name] && LIB.idx[b.name] !== 0 && b.name !== 'root' && !b.name.startsWith('grip')); const held = (b) => { for (let q = b; q; q = q.parent ? rig.sk.by[q.parent] : null) if (q.name.startsWith('grip')) return true; return false; }; for (const n of [...Object.keys(NAME), ...own.map((b) => b.name)]) { this.cur[n] = [0, 0, 0, 0, 0, 0]; this.want[n] = [0, 0, 0, 0, 0, 0]; }
     this.main = LIB.bones.map((b) => { const n = Object.keys(NAME).find((k) => NAME[k] === b); return n ? this.cur[n] : null; }); this.own = own.map((b) => { const P = rig.sk.list[b.pi]; return { c: this.cur[b.name], o: rig.bones[b.name], t: new THREE.Vector3(...b.t), i: held(b) ? null : P.W.clone().invert() }; });
     this.loose = Object.keys(NAME).filter((n) => n !== 'hips').map((n) => ({ c: this.cur[n], i: LIB.idx[NAME[n]], o: rig.bones[NAME[n]], t: new THREE.Vector3(...rig.sk.by[NAME[n]].t), was: false })); }
-  clear() { for (const n in this.want) this.want[n].fill(0); return this; }
+  clear() { const l = this.W ||= Object.values(this.want); for (let i = 0; i < l.length; i++) { const w = l[i]; w[0] = w[1] = w[2] = w[3] = w[4] = w[5] = 0; } return this; }
   rot(n, x = 0, y = 0, z = 0) { const w = this.want[n]; if (w) { w[0] += x; w[1] += y; w[2] += z; } return this; }
   pos(n, x = 0, y = 0, z = 0) { const w = this.want[n]; if (w) { w[3] += x; w[4] += y; w[5] += z; } return this; }
-  ease(dt, rate) { const k = rate === Infinity ? 1 : 1 - Math.exp(-rate * dt); for (const n in this.cur) { const c = this.cur[n], w = this.want[n]; for (let i = 0; i < 6; i++) c[i] += (w[i] - c[i]) * k; } }
+  ease(dt, rate) {
+    const k = rate === Infinity ? 1 : 1 - Math.exp(-rate * dt), W = this.W ||= Object.values(this.want), C = this.C ||= Object.values(this.cur);
+    for (let i = 0; i < C.length; i++) { const c = C[i], w = W[i]; c[0] += (w[0] - c[0]) * k; c[1] += (w[1] - c[1]) * k; c[2] += (w[2] - c[2]) * k; c[3] += (w[3] - c[3]) * k; c[4] += (w[4] - c[4]) * k; c[5] += (w[5] - c[5]) * k; }
+  }
   /** Onto the pose of the shared bones (called by the Animator before it eases). */
   lay(an, O) { const par = LIB.par, q = O.q, M = an.Mq, h = this.main[0]; O.p[0] += h[3]; O.p[1] -= h[5]; O.p[2] += h[4]; for (let i = 0; i < par.length; i++) { const a = par[i], j = i * 4, A = a < 0 ? an.rq : M, ai = a < 0 ? 0 : a * 4, c = this.main[i]; mul(M, j, A, ai, q, j); if (c && (abs(c[0]) + abs(c[1]) + abs(c[2]) > 0.002)) { euler(R, c[0], c[1], c[2]); mul(T, 0, R, 0, M, j); M[j] = T[0]; M[j + 1] = T[1]; M[j + 2] = T[2]; M[j + 3] = T[3]; imul(q, j, A, ai, M, j); } } }
   /** The kind's own bones, and bones that lie away from their joint (a heap). */

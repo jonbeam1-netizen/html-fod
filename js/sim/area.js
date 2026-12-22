@@ -5,6 +5,7 @@ import { clamp, dist, dist2, angTo, angDiff, dirX, dirZ, makeRng, hashSeed, TAU 
 import { CELL, cellOf, walkable, moveCircle, lineClear, flowField } from '../world/grid.js';
 import { MONSTERS, MONSTER_IDS, ALLIES, ROSTER, ELITE_MODS, hpBase, dmgBase, TUNE, paceOf } from '../data/monsters.js';
 import { makeBossBrain } from './bosses.js';
+const KEG_R = 3.4; // how far a fire keg reaches, in metres
 
 export const ST = ['idle', 'move', 'wind', 'strike', 'rec', 'stun', 'spawn', 'flee', 'lie', 'back', 'circle'];
 const stIx = Object.fromEntries(ST.map((s, i) => [s, i]));
@@ -24,7 +25,7 @@ export class AreaSim {
   /** @param {object} plan @param {object} info floorInfo @param {{seed?:number}} o */
   constructor(plan, info, o = {}) {
     this.plan = plan; this.info = info; this.mlvl = info.mlvl || 1; this.units = new Map(); this.players = new Map(); this.out = []; this.time = 0; this.nextId = 1;
-    this.rng = makeRng(hashSeed(o.seed ?? 1, info.id, 'mobs', Date.now())); this.brokenProps = new Set(); this.brokenCracks = new Set(); this.mimics = new Set(); this.plates = new Map(); this.seals = new Map(); this.clock = 0; this.exitOpen = info.kind !== 'boss'; this.boss = null; this.bossDead = false; this.fieldT = 0; this.kills = 0; this.total = 0;
+    this.rng = makeRng(hashSeed(o.seed ?? 1, info.id, 'mobs', Date.now())); this.brokenProps = new Set(); this.lit = new Set(); this.brokenCracks = new Set(); this.mimics = new Set(); this.plates = new Map(); this.seals = new Map(); this.clock = 0; this.exitOpen = info.kind !== 'boss'; this.boss = null; this.bossDead = false; this.fieldT = 0; this.kills = 0; this.total = 0;
     this.hash = new Map(); this.later = []; this.pace = paceOf(info.level || 1);
     if (info.kind !== 'town') this.populate();
   }
@@ -103,21 +104,24 @@ export class AreaSim {
   }
   stun(u, s) { if (u.st === 'spawn' || u.def.role === 'boss') return; const left = u.st === 'stun' ? u.dur - u.t : 0; if (s <= left) return; u.st = 'stun'; u.t = 0; u.dur = s; u.atk = null; }
   wake(u) { if (u.awake) return; u.awake = true; if (u.st === 'lie') { u.st = 'spawn'; u.t = 0; u.dur = 1.3 + this.rng() * 0.5; } for (const o of this.units.values()) if (!o.awake && o.pack === u.pack && !o.ally) { o.awake = true; o.gcd += this.rng() * 0.5; } }
-  kill(u, pid, dx, dz, f, v) {
+  /** Shoved over the edge? Everything but bosses, champions and the raised dead goes down; a heavy one needs a real blow. n: which way, sp: how fast. */
+  overEdge(u, nx, nz, sp) { if (u.ally || u.mods || u.foe || u.st === 'lie' || u.def.weight > 4 || sp < (u.def.weight === 4 ? 8 : 3.4)) return false; const r = Math.min(u.r, 0.7) + 0.4; return cellOf(this.plan, u.x + nx * r, u.z + nz * r) === 2; }
+  kill(u, pid, dx, dz, f, v, fell) {
     if (u.dead) return; u.dead = true; this.units.delete(u.id); const big = u.def.role === 'boss';
-    this.emit({ t: 'die', id: u.id, ti: u.ti, x: r2(u.x), z: r2(u.z), dx: r2(dx), dz: r2(dz), f: r2(f), v: r2(v ?? 1.5), by: pid, ally: u.ally ? 1 : 0, sum: u.summoned ? 1 : 0, mods: u.mods ? u.mods.length : 0, lvl: this.mlvl, gone: u.escaped ? 1 : 0, foe: u.foe ? [u.foe.name, u.foe.rank] : undefined });
+    this.emit({ t: 'die', id: u.id, ti: u.ti, x: r2(u.x), z: r2(u.z), dx: r2(dx), dz: r2(dz), f: r2(f), v: r2(v ?? 1.5), by: pid, ally: u.ally ? 1 : 0, sum: u.summoned ? 1 : 0, mods: u.mods ? u.mods.length : 0, lvl: this.mlvl, gone: u.escaped ? 1 : 0, pit: fell ? 1 : undefined, foe: u.foe ? [u.foe.name, u.foe.rank] : undefined });
     if (u.ally) { if (u.boom) this.blast(u.x, u.z, 2.6, u.boom, u.owner, 'bone', 2); return; }
     if (u.escaped) return; this.kills++;
     if (u.burnT > 0 && u.burnBoom) this.blast(u.x, u.z, 2.4, u.burnBoom, pid, 'ember', 0.6, { burn: [u.burnD, 3, 0, u.burnSpread] });
     if (u.poisT > 0 && u.poisSpread) this.blast(u.x, u.z, 3, 0, pid, 'venom', 0, { pois: [u.poisD, 4, u.poisN, 0, u.weak] }, u.poisN);
     if (u.mods?.includes('splitting')) for (let i = 0; i < 4; i++) { const a = i / 4 * TAU, k = this.spawn(this.rng.weighted((ROSTER[this.info.theme] || ROSTER.crypt).fodder), u.x + dirX(a), u.z + dirZ(a), { rise: true, summoned: true }); this.unstick(k); }
+    if (fell) return; // nothing rises or bursts out of a pit
     if (this.omen('restless') && u.def.role === 'fodder' && u.type !== 'husk' && u.type !== 'spent' && !u.again && !u.summoned && this.rng.chance(0.45)) { const { x, z, type } = u; this.after(2.8, () => { const k = this.spawn(type, x, z, { rise: true, summoned: true, again: true, pack: u.pack }); this.unstick(k); }); }
     if (u.type === 'husk') this.zoneBlast(u, 2.2, 0.9 * u.dmg, 0.35);
     if (big) this.bossDown(u);
   }
   bossDown(u) { this.bossDead = true; this.exitOpen = true; for (const o of [...this.units.values()]) if (!o.ally) this.kill(o, u.lastBy, 0, 0, 1); this.emit({ t: 'bossdead', id: u.type, x: u.x, z: u.z }); this.emit({ t: 'exit' }); this.boss = null; }
   /** Everybody fell or left: the boss goes home, whole again, and waits. */
-  resetBoss(fell) { const b = this.boss; if (!b) return; b.full ??= b.max; b.tries = Math.min(4, (b.tries || 0) + (fell ? 1 : 0)); b.max = b.full * (1 - 0.06 * b.tries); /* each time it beats you it starts the next try a little weaker, down to three quarters */ for (const o of [...this.units.values()]) if (o.summoned && !o.ally) this.kill(o, -1, 0, 0, 0.5); b.hp = b.max; const s = this.plan.bossSpot; b.x = s.x; b.z = s.z; b.awake = false; b.immune = false; b.jump = (b.jump || 0) + 1; b.phase = 1; b.st = 'idle'; b.t = 0; b.tgt = null; b.burnT = b.poisT = b.slowT = b.markT = 0; b.brain = makeBossBrain(b.type, this, b); }
+  resetBoss(fell) { const b = this.boss; if (!b) return; b.full ??= b.max; const left = b.kept = fell ? Math.max(0.67, (1 + clamp(b.hp / b.max, 0, 1)) / 2) : b.kept || 1; /* a try that failed still counts: it heals only half of what you did to it, but always starts in its first phase */ b.tries = Math.min(4, (b.tries || 0) + (fell ? 1 : 0)); b.max = b.full * (1 - 0.06 * b.tries); /* each time it beats you it starts the next try a little weaker, down to three quarters */ for (const o of [...this.units.values()]) if (o.summoned && !o.ally) this.kill(o, -1, 0, 0, 0.5); b.hp = b.max * left; const s = this.plan.bossSpot; b.x = s.x; b.z = s.z; b.awake = false; b.immune = false; b.jump = (b.jump || 0) + 1; b.phase = 1; b.st = 'idle'; b.t = 0; b.tgt = null; b.burnT = b.poisT = b.slowT = b.markT = 0; b.brain = makeBossBrain(b.type, this, b); }
   /** A hero stood on a plate. */
   stepPlate(id) { const T = this.plan.traps.find((t) => t.id === id && t.kind === 'plate'); if (!T || (this.plates.get(id) ?? -9) > this.clock - 2) return; this.plates.set(id, this.clock); this.emit({ t: 'plate', id, at: r2(this.clock) }); }
   /** Traps do not care whom they hurt: lead monsters over them. */
@@ -128,7 +132,15 @@ export class AreaSim {
   /** Harm monsters around a spot (side effects of a hero's hits). */
   blast(x, z, r, dmg, pid, kind, push, st, n) { this.emit({ t: 'fx', k: kind, x: r2(x), z: r2(z), r }); this.after(0.06, () => { const l = []; for (const u of this.units.values()) if (!u.ally && dist2(x, z, u.x, u.z) < (r + u.r) ** 2) l.push([u.id, dmg]); for (let i = 0; i < (n || 1) && l.length; i++) this.applyHit(pid, { l: l.filter(([id]) => this.units.has(id)), x, z, push: i ? 0 : push, stag: i ? 0 : 0.5, st }); }); }
   zoneBlast(u, r, dmg, delay) { this.emit({ t: 'mark', look: 'spore', kind: 'circle', x: r2(u.x), z: r2(u.z), r, dur: delay }); const x = u.x, z = u.z, d = dmg; this.after(delay, () => this.strike({ x, z, a: 0, ti: u.ti, id: 0, mul: 1 }, { kind: 'circle', r, dmg: d, push: 1.5, el: 'venom' }, true)); }
-  breakProp(id) { if (this.brokenProps.has(id)) return; const p = this.plan.props.find((q) => q.id === id); if (!p) return; this.brokenProps.add(id); this.emit({ t: 'prop', id }); }
+  breakProp(id, pid) { if (this.brokenProps.has(id)) return; const p = this.plan.props.find((q) => q.id === id); if (!p) return; if (p.kind === 'keg') return this.lightKeg(p, pid, 0.7); this.brokenProps.add(id); this.emit({ t: 'prop', id }); }
+  /** A fire keg hisses, then bursts: it takes a share of every monster's life, throws them, sets off kegs close by, and hurts a hero who stays. */
+  lightKeg(p, pid, wait) {
+    if (this.lit.has(p.id)) return; this.lit.add(p.id); this.emit({ t: 'fuse', id: p.id, s: wait });
+    this.after(wait, () => { this.brokenProps.add(p.id); this.emit({ t: 'prop', id: p.id }); this.emit({ t: 'fx', k: 'ember', x: r2(p.x), z: r2(p.z), r: KEG_R, keg: 1 });
+      this.strike({ x: p.x, z: p.z, a: 0, ti: 0, id: 0, mul: 1 }, { kind: 'circle', r: KEG_R - 0.5, dmg: dmgBase(this.mlvl) * 1.1, push: 2, el: 'fire' }, true);
+      for (const u of [...this.units.values()]) { if (u.ally || dist2(u.x, u.z, p.x, p.z) > (KEG_R + u.r) ** 2 || !lineClear(this.plan, p.x, p.z, u.x, u.z)) continue; const big = u.def.role === 'boss', d = u.max * (big ? 0.03 : u.mods ? 0.15 : { fodder: 0.7, normal: 0.5 }[u.def.role] || 0.3); this.emit({ t: 'num', id: u.id, d: Math.round(d), pid }); this.applyHit(pid, { l: [[u.id, d * crowdHp(this.n, big)]], x: p.x, z: p.z, push: 1.6, pw: 4, stag: 4, st: { burn: [d * 0.05, 3] } }); }
+      for (const q of this.plan.props) if (!this.brokenProps.has(q.id) && dist2(q.x, q.z, p.x, p.z) < (KEG_R + 0.4) ** 2) { if (q.kind === 'keg') this.lightKeg(q, pid, 0.18); else this.breakProp(q.id, pid); } });
+  }
   breakCrack(cx, cy) { const k = cx + ',' + cy; if (this.brokenCracks.has(k)) return; const c = this.plan.cracks.find((q) => q.cx === cx && q.cy === cy); if (!c) return; for (const o of this.plan.cracks) if (Math.abs(o.cx - cx) + Math.abs(o.cy - cy) < 4) { this.brokenCracks.add(o.cx + ',' + o.cy); this.plan.grid[o.cy * this.plan.w + o.cx] = 1; this.emit({ t: 'crack', cx: o.cx, cy: o.cy }); } }
   /** The one that beat a hero gets a name, grows, and sits on their gold. m: {type,name,rank,x,z,id}: id is the monster that did it, if it still stands. */
   addFoe(pid, m) {
@@ -191,7 +203,10 @@ export class AreaSim {
     if (u.slowT > 0) u.slowT -= dt; else u.slow = 0; if (u.markT > 0) u.markT -= dt; else u.mark = 0; u.stag = Math.max(0, u.stag - dt * 0.8);
     // being shoved
     if (u.kx || u.kz) { const sp = Math.hypot(u.kx, u.kz); moveCircle(this.plan, u.x, u.z, u.kx * dt, u.kz * dt, Math.min(u.r, 0.7), tmp); u.x = tmp.x; u.z = tmp.z;
+      if (tmp.hit && this.overEdge(u, u.kx / sp, u.kz / sp, sp)) { this.kill(u, u.lastBy, u.kx / sp, u.kz / sp, 1, clamp(sp, 5.5, 11), true); return; }
       if (tmp.hit && u.slam > 0 && sp > 5) { u.slam = 0; this.stun(u, 0.6); this.emit({ t: 'fx', k: 'wall', x: r2(u.x), z: r2(u.z), r: 1 }); if (u.slamD) { const d = u.slamD; this.after(0.01, () => this.units.has(u.id) && this.applyHit(u.slamBy, { l: [[u.id, d]], stag: 1 })); this.emit({ t: 'num', id: u.id, d: Math.round(d), pid: u.slamBy }); } }
+      // shoved hard, it knocks over the ones behind it
+      if (sp > 6 && u.def.weight <= 3) for (const o of this.near(u.x, u.z)) { if (o === u || o.ally || o.dead || !o.awake && o.st === 'lie' || o.def.weight > Math.max(2, u.def.weight) || o.knockT > this.time || dist2(o.x, o.z, u.x, u.z) > (o.r + u.r + 0.15) ** 2 || (o.x - u.x) * u.kx + (o.z - u.z) * u.kz <= 0) continue; o.knockT = this.time + 0.5; o.lastBy = u.lastBy; o.kx += u.kx * 0.7; o.kz += u.kz * 0.7; if (!o.awake) this.wake(o); this.stun(o, 0.45); u.kx *= 0.75; u.kz *= 0.75; }
       const k = Math.exp(-9 * dt); u.kx *= k; u.kz *= k; if (Math.abs(u.kx) + Math.abs(u.kz) < 0.2) u.kx = u.kz = 0; }
     if (u.slam > 0) u.slam -= dt;
     if (u.frz > 0) { u.frz -= dt; u.t -= dt; return; }
